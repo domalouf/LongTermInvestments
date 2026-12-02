@@ -369,6 +369,71 @@ def cmd_factor_study(args: argparse.Namespace) -> None:
         )
 
 
+def cmd_construction_study(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    from lti import construction
+
+    r = construction.evaluate()
+    pd.set_option("display.width", 200)
+    print(f"\n=== construction study (rules registered {construction.REGISTERED}) ===")
+    print("each rule's 12-month return less the equal-weighted universe's, monthly as-of dates;")
+    print("t is Newey-West. 2019- was seen before these rules were written: background, not a test.\n")
+    labels = {x.name: x.label for x in construction.RULES}
+    view = r.summary.assign(rule=r.summary["rule"].map(labels))
+    view["excess"] = (view["excess"] * 100).map("{:+.2f}%".format)
+    view["t_nw"] = view["t_nw"].map("{:+.1f}".format)
+    view["beat_universe"] = (view["beat_universe"] * 100).map("{:.0f}%".format)
+    view["names"] = view["names"].round().astype(int)
+    for period, g in view.groupby("period", sort=False):
+        print(period)
+        print(g.drop(columns="period").to_string(index=False))
+        print()
+    _print_warnings(r.warnings)
+
+
+def cmd_survivorship(args: argparse.Namespace) -> None:
+    import pandas as pd
+
+    from lti import survivorship
+
+    r = survivorship.analyze(revenue_min=args.revenue_min * 1e6, start=args.start)
+    pd.set_option("display.width", 200)
+    pct = lambda df, d=1: (df * 100).round(d)  # noqa: E731
+    print(f"\n=== who the backtests can't see (operating companies with listed equity, revenue ${args.revenue_min:,.0f}M+) ===")
+    c = r.census
+    view = pct(c[survivorship.STATUSES], 0).astype(int).astype(str) + "%"
+    view.insert(0, "companies", c["companies"])
+    print(view.to_string())
+    print("\npriced: in the backtests · later_gone: missing, left in a later year · exit_*: missing, this was its last year")
+    print("\n=== the equal-weighted universe, 12 months from each April (%) ===")
+    print(pct(r.universe).to_string())
+    print("\ncompounded, a year:")
+    print(pct(r.universe_cagr, 2).to_string())
+    for s in survivorship.SCENARIOS:
+        print(f"  {s.name}: healthy exits {s.healthy:+.0%}, distressed exits {s.distressed:+.0%} — {s.note}")
+    print("\n=== the best fifth on each price-free factor, less the universe (% a year, average) ===")
+    f = r.factors
+    if not f.empty:
+        view = pct(f.drop(columns=["names", "years_ahead"]), 2)
+        view.insert(0, "names", f["names"].round().astype(int))
+        view["years_ahead"] = (f["years_ahead"] * 100).round().astype(int).astype(str) + "%"
+        print(view.to_string())
+        print("\nexit_*: the best fifth's share of exits less the universe's (points) · survivors: the edge a")
+        print("backtest shows · harsh/central/kind: the edge with the missing put back · years_ahead: how")
+        print("often the survivors' edge was positive")
+    _print_warnings(r.warnings)
+
+
+def cmd_link_successors(args: argparse.Namespace) -> None:
+    from lti import fundamentals, successors
+
+    found = successors.build_successors(fundamentals.load_fundamentals(quarterly=False, linked=False), force=args.force)
+    print(f"linked {len(found)} old registrants to a listed successor")
+    if len(found):
+        print(found.sort_values("last_filed")[["cik", "successor_cik", "ticker", "last_filed", "revenue_ratio"]].to_string(index=False))
+
+
 def cmd_track_record(args: argparse.Namespace) -> None:
     from lti import track
 
@@ -411,6 +476,15 @@ def cmd_track_report(args: argparse.Namespace) -> None:
     if len(curves) > 1:
         print("\nfollowing each strategy, rebalancing monthly, $1 grew to:")
         print(curves.iloc[-1].round(3).to_string())
+
+
+def cmd_health(args: argparse.Namespace) -> None:
+    from lti import health
+
+    checks = health.run(published=args.published)
+    print(health.to_json(checks) if args.json else health.render(checks))
+    if not all(c.ok for c in checks):
+        sys.exit(1)
 
 
 def cmd_journal_add(args: argparse.Namespace) -> None:
@@ -527,7 +601,7 @@ def cmd_undervalued(args: argparse.Namespace) -> None:
     import pandas as pd
 
     from lti import prices, rates, report
-    from lti.fundamentals import load_fundamentals
+    from lti.fundamentals import filings_through, load_fundamentals
     from lti.valuation import ValuationAssumptions, market_assumptions, rank_undervalued
 
     asof = args.asof or pd.Timestamp.today().strftime("%Y-%m-%d")
@@ -554,19 +628,40 @@ def cmd_undervalued(args: argparse.Namespace) -> None:
     treasury = rates.rates_asof(px.rates, asof)["treasury_10y"]
     if args.discount_rate is None and pd.notna(treasury):
         params["treasury_10y"] = float(treasury)  # the report says what the rate was built from
-    ranked = rank_undervalued(load_fundamentals(), px, assumptions=assumptions, **screen)
+    fund = load_fundamentals()
+    through = filings_through(fund)
+    ranked = rank_undervalued(fund, px, assumptions=assumptions, **screen)
 
     if args.out:
-        written = report.write_artifacts(ranked, args.out, asof=asof, params=params, assumptions=assumptions)
+        # the published page keeps score: how this list and the other tracked ones have done
+        # since each was recorded. A problem there mustn't hold the list back.
+        board = labels = since = None
+        try:
+            from lti import track
+
+            records = track.load_records()
+            if not records.empty:
+                board = track.summary(track.performance(records, px))
+                labels = {s.name: s.label for s in track.STRATEGIES}
+                since = str(records["record_date"].min().date())
+        except Exception as exc:  # noqa: BLE001
+            print(f"scoreboard skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+        written = report.write_artifacts(
+            ranked, args.out, asof=asof, params=params, assumptions=assumptions, filings_through=through,
+            scoreboard=board, strategy_labels=labels, record_since=since,
+        )
         for p in written:
             print("wrote", p)
 
     if args.format == "json":
-        print(json.dumps(report.build_payload(ranked, asof=asof, params=params), indent=2))
+        print(json.dumps(report.build_payload(ranked, asof=asof, params=params, filings_through=through), indent=2))
     elif args.format == "csv":
         print(report.render_csv(ranked), end="")
     elif args.format == "html":
-        print(report.render_html(ranked, asof=asof, params=params, assumptions=assumptions), end="")
+        print(
+            report.render_html(ranked, asof=asof, params=params, assumptions=assumptions, filings_through=through),
+            end="",
+        )
     elif not args.out:  # text (default) — skip when --out already reported paths
         if ranked.empty:
             print(f"no names pass the filters as of {asof}")
@@ -770,6 +865,21 @@ def build_parser() -> argparse.ArgumentParser:
     fs.add_argument("--no-month-spread", action="store_true", help="skip the 12-month rebalance spread")
     fs.set_defaults(func=cmd_factor_study)
 
+    cs = sub.add_parser(
+        "construction-study",
+        help="the final screen held four other ways (tilt, exclusion, sector-neutral), against its universe",
+    )
+    cs.set_defaults(func=cmd_construction_study)
+
+    sv = sub.add_parser("survivorship", help="who the backtests can't see, and how far that could bend them")
+    sv.add_argument("--revenue-min", type=float, default=500.0, help="universe floor, revenue ($M)")
+    sv.add_argument("--start", type=int, default=2011)
+    sv.set_defaults(func=cmd_survivorship)
+
+    ls = sub.add_parser("link-successors", help="join filings across a change of SEC registrant (Google -> Alphabet)")
+    ls.add_argument("--force", action="store_true", help="re-read the instance names from the raw data")
+    ls.set_defaults(func=cmd_link_successors)
+
     tr = sub.add_parser("track-record", help="record today's holdings for every tracked strategy (once a day)")
     tr.add_argument("--asof", default=None,
                     help="date (default: the latest close in the price cache; at most a week before it)")
@@ -778,6 +888,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     trr = sub.add_parser("track-report", help="how the recorded strategies have done since")
     trr.set_defaults(func=cmd_track_report)
+
+    he = sub.add_parser("health", help="is the data current? exits 1 if a nightly or weekly step has gone stale")
+    he.add_argument("--published", metavar="JSON", help="also check this published undervalued.json's age")
+    he.add_argument("--json", action="store_true")
+    he.set_defaults(func=cmd_health)
 
     ja = sub.add_parser("journal-add", help="log a decision in the decision journal")
     ja.add_argument("ticker")
