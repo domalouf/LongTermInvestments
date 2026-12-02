@@ -61,10 +61,14 @@ def test_html_explains_every_model(ranked):
     from lti.valuation import MODEL_DOCS, MODELS
 
     page = report.render_html(ranked, asof="2026-09-05", params={})
-    assert '<details class="models">' in page  # collapsed, so the list still opens first
+    assert '<section class="models">' in page
+    assert page.index('class="list"') < page.index('class="models"')  # the list comes first
     for m in MODELS:
         doc = MODEL_DOCS[m]
         assert f"<h3>{doc.label}</h3>" in page
+        # the details sit in a hover popover inside the equation's own card
+        card = page[page.index(f"<h3>{doc.label}</h3>"):]
+        assert card.index('<div class="pop">') < card.index(html_mod.escape(doc.misleads))
         assert html_mod.escape(doc.at_defaults) in page
         assert html_mod.escape(doc.misleads) in page
     assert "√(22.5 × EPS × book value per share)" in page
@@ -126,10 +130,20 @@ def test_render_html_is_self_contained_and_escaped(ranked):
 
 
 def test_render_html_says_not_advice_before_the_table(ranked, empty):
+    """A skinny header says it in a tag before the list; the full notice is in the footer."""
     doc = report.render_html(ranked, asof="2026-09-05")
+    assert '<span class="tag">Not investment advice</span>' in doc
+    assert doc.index('class="tag"') < doc.index('class="list"')
     assert '<p class="notice"><strong>Not investment advice.</strong>' in doc
-    assert doc.index('class="notice"') < doc.index('class="list"')
-    assert 'class="notice"' in report.render_html(empty, asof="2026-09-05")
+    assert 'class="tag"' in report.render_html(empty, asof="2026-09-05")
+
+
+def test_header_is_one_skinny_line(ranked):
+    """Nothing but the header sits between the page's top and the list: no paragraphs."""
+    doc = report.render_html(ranked, asof="2026-09-05", params={"market_cap_min": 2e9})
+    above = doc[doc.index("<body>"):doc.index('class="card"')]
+    assert "<p" not in above
+    assert "2026-09-05" in above
 
 
 def test_render_html_empty_has_message(empty):

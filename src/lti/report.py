@@ -222,17 +222,19 @@ _CSS = """
 body { margin: 0; background: var(--bg); color: var(--ink);
   font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 /* Wide enough for every column on a 1280px laptop: at 1040px the table scrolled sideways there. */
-.wrap { max-width: 1280px; margin: 0 auto; padding: 40px 20px 72px; }
-h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-.sub { color: var(--muted); margin: 0 0 2px; }
-.meta { color: var(--muted); font-size: 0.85rem; margin: 14px 0 14px; }
-.notice { font-size: 0.85rem; margin: 0 0 22px; padding: 10px 14px; border-radius: 8px;
-  border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 20px 72px; }
+/* One skinny line above the list: title, date, and the advice disclaimer as a tag. */
+.top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 14px; }
+h1 { font-size: 1.15rem; margin: 0; letter-spacing: -0.01em; }
+.top .asof { color: var(--muted); font-size: 0.85rem; }
+.top .tag { margin-left: auto; font-size: 0.75rem; color: var(--muted); padding: 2px 8px;
+  border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+.notice { margin: 0 0 10px; }
+.meta { margin: 0 0 10px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 /* A container, so an opened row's breakdown can be exactly as wide as what's in view (100cqw)
    while the columns scroll sideways beneath it on a phone. */
 .scroll { overflow-x: auto; container-type: inline-size; }
-.hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 10px; }
 /* The list: a header and one <details> per name, each laid on the same grid tracks so the
    columns line up like a table's. The <summary> is the row, so the whole row opens it. */
 .list { font-size: 0.9rem; }
@@ -266,21 +268,28 @@ details.row[open] .cells > .rank::before { transform: rotate(90deg); color: var(
 /* An opened row's arithmetic. Sticky at the left, as wide as the view, so on a phone it stays
    put and readable however far the columns above it are scrolled. */
 .why { position: sticky; left: 0; width: 100cqw; padding: 2px 16px 16px; }
-details.models { margin-top: 26px; border: 1px solid var(--line); border-radius: 12px;
-  background: var(--panel); padding: 0 16px; }
-details.models > summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
-details.models[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
-details.models .lede { color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
-.model { padding: 12px 0; border-bottom: 1px solid var(--line); }
-.model:last-child { border-bottom: 0; }
-.model h3 { font-size: 0.95rem; margin: 0 0 6px; }
+/* The equations: one card each, showing only the name and formula. Hovering a card (or tapping
+   it, which focuses it) drops its explanation down over the page beneath it. Pure CSS. */
+.models { margin-top: 26px; }
+.models h2 { font-size: 0.95rem; margin: 0 0 10px; }
+.models h2 span { color: var(--muted); font-weight: 400; font-size: 0.82rem; }
+.eqs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.model { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; cursor: help; outline: none; }
+.model:hover, .model:focus, .model:focus-within { z-index: 5; border-color: var(--accent);
+  border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.model h3 { font-size: 0.9rem; margin: 0 0 6px; }
 .model code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.82rem; background: color-mix(in srgb, var(--accent) 8%, transparent);
-  padding: 2px 6px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
-.model p { margin: 0 0 8px; font-size: 0.87rem; }
-.model dl { margin: 0; font-size: 0.83rem; color: var(--muted); }
-.model dt { font-weight: 600; color: var(--ink); float: left; clear: left; margin-right: 6px; }
-.model dd { margin: 0 0 4px; }
+  font-size: 0.78rem; background: color-mix(in srgb, var(--accent) 8%, transparent);
+  padding: 2px 6px; border-radius: 4px; display: inline-block; overflow-wrap: anywhere; }
+.model .pop { display: none; position: absolute; top: 100%; left: -1px; right: -1px;
+  background: var(--panel); border: 1px solid var(--accent); border-top: 0;
+  border-radius: 0 0 10px 10px; padding: 4px 12px 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14); }
+.model:hover .pop, .model:focus .pop, .model:focus-within .pop { display: block; }
+.model p { margin: 0 0 8px; font-size: 0.85rem; }
+.model dl { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.model dt { font-weight: 600; color: var(--ink); }
+.model dd { margin: 0 0 6px; }
 .blend { font-size: 0.88rem; margin: 12px 0; padding: 8px 12px; border-radius: 6px;
   background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .calcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
@@ -301,6 +310,8 @@ table.vars td.num { white-space: nowrap; }
 table.vars td.src { color: var(--muted); }
 .foot { color: var(--muted); font-size: 0.82rem; margin-top: 26px; }
 .foot ul { padding-left: 18px; margin: 8px 0; }
+.foot p { margin: 0 0 10px; }
+@media (max-width: 1000px) { .eqs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .foot a, a { color: var(--accent); }
 .dl { display: inline-block; margin-top: 18px; font-size: 0.88rem; }
 .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
@@ -316,6 +327,8 @@ table.vars td.src { color: var(--muted); }
   .cells > .company { font-size: 0.82rem; }
   .why { padding: 2px 12px 14px; }
   .calcs { grid-template-columns: 1fr; }
+  .eqs { grid-template-columns: 1fr; }
+  .top .tag { margin-left: 0; }
   table.vars thead { display: none; }
   table.vars td.src { font-size: 0.78rem; }
 }
@@ -325,33 +338,33 @@ table.vars td.src { color: var(--muted); }
 def render_models_html() -> str:
     """The six equations, explained — rendered from :data:`lti.valuation.MODEL_DOCS`.
 
-    A ``<details>`` block so the page still opens on the list; everything inside
-    is static HTML, keeping the artifact script-free and self-contained.
+    Each equation is a card showing only its name and formula; its explanation
+    appears on hover (or on tap, which focuses the card) through CSS alone,
+    keeping the artifact script-free and self-contained.
     """
     blocks: list[str] = []
     for m in MODELS:
         d = MODEL_DOCS[m]
         blocks.append(
-            f"""    <div class="model">
+            f"""    <div class="model" tabindex="0">
       <h3>{html.escape(d.label)}</h3>
       <code>{html.escape(d.formula)}</code>
-      <p>{html.escape(d.idea)} It takes {html.escape(d.inputs)}</p>
-      <dl>
-        <dt>At the default assumptions:</dt><dd>{html.escape(d.at_defaults)}</dd>
-        <dt>No value when:</dt><dd>{html.escape(d.silent)}</dd>
-        <dt>Where it misleads:</dt><dd>{html.escape(d.misleads)}</dd>
-      </dl>
+      <div class="pop">
+        <p>{html.escape(d.idea)} It takes {html.escape(d.inputs)}</p>
+        <dl>
+          <dt>At the default assumptions</dt><dd>{html.escape(d.at_defaults)}</dd>
+          <dt>No value when</dt><dd>{html.escape(d.silent)}</dd>
+          <dt>Where it misleads</dt><dd>{html.escape(d.misleads)}</dd>
+        </dl>
+      </div>
     </div>"""
         )
-    return f"""<details class="models">
-  <summary>What each of the {len(MODELS)} equations does &mdash; and what it assumes</summary>
-  <p class="lede">Every fair value above is the mean of these six, run on normalized earnings.
-    They are not six independent opinions: Lynch, both Grahams and earnings power all multiply
-    the same EPS, so they mostly restate that one number at different multiples. The DCF runs on
-    cash flow and the dividend discount on cash actually paid out &mdash; those two are the ones
-    that can disagree for a reason. The spread between them is as much the output as the average is.</p>
+    return f"""<section class="models">
+  <h2>The {len(MODELS)} valuation equations <span>&middot; hover one for what it does and assumes</span></h2>
+  <div class="eqs">
 {chr(10).join(blocks)}
-</details>"""
+  </div>
+</section>"""
 
 
 def _anchor(ticker) -> str:
@@ -397,8 +410,8 @@ def render_breakdown_html(
     </div>"""
 
 
-# Above the table, where it's read: the footer's caveats are a long scroll
-# past fifty rows, and a public page of "+180% upside" needs this up front.
+# The full disclaimer, in the footer; the header carries a short tag saying the
+# same thing, so a public page of "+180% upside" still says it up front.
 _NOTICE = """<p class="notice"><strong>Not investment advice.</strong> This is a
 screener's output, for research and learning: the numbers come straight from
 SEC filings and simple valuation models, and can be wrong or out of date. Do
@@ -427,7 +440,11 @@ _CAVEATS = """
       cheap. Watch for businesses in lasting decline &mdash; normalized earnings
       assume the last five years are a fair guide. The universe is also
       survivorship-biased.</li>
-  <li>Not investment advice.</li>
+  <li><strong>Six models, fewer opinions.</strong> Lynch, both Grahams and earnings power
+      all multiply the same EPS, so they mostly restate that one number at different
+      multiples. The DCF runs on cash flow and the dividend discount on cash actually
+      paid out &mdash; those two are the ones that can disagree for a reason. The spread
+      between the models is as much the output as the average is.</li>
 </ul>
 """
 
@@ -493,8 +510,6 @@ def render_html(
             )
         body = (
             f"<style>.list {{ --tracks: {' '.join(tracks)}; min-width: {_tracks_width(tracks):g}em; }}</style>\n"
-            '  <p class="hint">Click any row to see how its fair value was decided: each equation with the '
-            "company&rsquo;s own numbers, the average that became its fair value, and where every input came from.</p>\n"
             '  <div class="card"><div class="scroll"><div class="list">\n'
             f'  <div class="cells head" aria-hidden="true">{head}</div>\n  '
             + "\n  ".join(rows)
@@ -502,9 +517,9 @@ def render_html(
             '  <a class="dl" href="undervalued.csv">Download CSV</a>'
         )
 
-    meta_line = f"As of <strong>{asof_disp}</strong> &middot; generated {gen_disp}"
+    meta_line = f"Generated {gen_disp}"
     if summary:
-        meta_line += f"<br>{summary}"
+        meta_line += f" &middot; {summary}"
     models = render_models_html()
 
     return f"""<!doctype html>
@@ -518,13 +533,16 @@ def render_html(
 </head>
 <body>
 <div class="wrap">
-  <h1>&#127919; Undervalued today</h1>
-  <p class="sub">The widest gaps between blended intrinsic value and price across the US 10-K universe.</p>
-  <p class="meta">{meta_line}</p>
-  {_NOTICE}
+  <header class="top">
+    <h1>Undervalued today</h1>
+    <span class="asof">as of {asof_disp}</span>
+    <span class="tag">Not investment advice</span>
+  </header>
   {body}
   {models}
   <div class="foot">
+    {_NOTICE}
+    <p class="meta">{meta_line}</p>
     <strong>How this works</strong>
     {_CAVEATS}
   </div>
