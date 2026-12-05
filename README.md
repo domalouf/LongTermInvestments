@@ -511,7 +511,7 @@ streamlit run src/lti/app/Home.py          # opens http://localhost:8501
 ```
 
 **Undervalued today is the landing page.** The sidebar groups the rest by what you're
-there to do: *Find something to buy* (Undervalued, Stock detail), *Test an idea*
+there to do: *Find something to buy* (Undervalued, Stock detail, Filings), *Test an idea*
 (Screener, Backtest, Rolling backtest, Factor analysis), *Keep score* (Portfolio, Track record, Decision journal)
 and *Housekeeping* (Data health). Leave
 `LTI_SMOKE` unset to use the full `fundamentals.parquet`.
@@ -740,6 +740,28 @@ DCF window), and **Raw data** (the annual table + CSV). The Valuation and Fair-v
 value forward from its filing date, restate them onto today's share count using the
 cached split history, and price them off the split-adjusted close — without that,
 ratios across a split are wrong.
+
+### 📄 Filings — a 10-K or 10-Q as filed
+Sidebar: **Ticker or CIK**, **Forms** (10-K, 10-Q or both), **Include amendments**,
+**Units** (as filed — detected from the figures — or thousands / millions / billions /
+exact), **Show XBRL tags**.
+Body: the company's filings since 2009, newest first; pick one and its face statements
+appear in tabs — **Income statement**, **Comprehensive income**, **Balance sheet**,
+**Cash flow**, **Shareholders' equity** — with the filer's own line items, order and
+labels, every column it reported (this quarter, year to date and the year before;
+Amazon's trailing-twelve-month cash-flow columns come through too), negating labels
+sign-flipped as printed, and "beginning/end of period" balances read from the right
+dates. The equity statement also comes **by component** (paid-in capital, retained
+earnings, AOCI …), since many filers tag roll-forward lines only per component.
+Parenthetical statements sit in an expander. Each filing links to its original on EDGAR
+and downloads as a long CSV.
+
+It is rebuilt from the `sub` / `pre` / `num` files of the SEC data sets already under
+`data/sec/parquet/quarter/` (`lti.filings`), so it needs nothing downloaded and reads a
+filing in under a second. What those files don't carry, it can't show: the prose (MD&A,
+risk factors, the notes), the abstract headings ("Current assets:" — a thin gap marks
+where one stood), and lines a filer tags only broken down by business segment (most of
+Berkshire's income statement, for one).
 
 ### 🎯 Undervalued today — the widest value-vs-price gaps among steady earners
 **The landing page.** Runs every intrinsic-value model on each company's **normalized**
@@ -1022,10 +1044,11 @@ src/lti/
   journal.py       the decision journal: append-only decisions, each scored against SPY since
   portfolio.py     your own account: a ledger replayed against the prices, against the same money in SPY
   stock.py         one company's annual fundamentals + valuation time series
+  filings.py       one 10-K/10-Q's face statements rebuilt from the SEC data sets' sub/pre/num
   app/             Streamlit UI
     Home.py        entry point: page config, theme, navigation
     theme.py       palette + Plotly chrome + page furniture (import this, not raw styling)
-    views/         Undervalued, Stock, Screener, Backtest, Rolling backtest, Factor analysis,
+    views/         Undervalued, Stock, Filings, Screener, Backtest, Rolling backtest, Factor analysis,
                    Track record, Journal, Data health
 deploy/            nightly publish of the public "undervalued today" snapshot (see deploy/README.md)
 tests/             pure-logic unit tests (no network / SEC data)
