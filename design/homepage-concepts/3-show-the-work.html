@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undervalued today: concept 3, Show the work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,MONO@-15..0,300..1000,0..1,0..1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --pad: #edf2e4;
+    --grid: #d6e2c8;
+    --grid-5: #c7d7b5;
+    --lead: #30373a;
+    --lead-2: #687170;
+    --blue: #2d68b0;
+    --red: #b03a2e;
+    --g: 20px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--lead);
+    background-color: var(--pad);
+    background-image:
+      linear-gradient(var(--grid-5) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-5) 1px, transparent 1px),
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: calc(var(--g) * 5) calc(var(--g) * 5), calc(var(--g) * 5) calc(var(--g) * 5), var(--g) var(--g), var(--g) var(--g);
+    font: 400 16px/1.6 "Recursive", system-ui, sans-serif;
+    font-variation-settings: "CASL" 0, "MONO" 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .mono, code { font-family: "Recursive", monospace; font-variation-settings: "MONO" 1, "CASL" 0; }
+  .note { font-variation-settings: "CASL" 1, "MONO" 0, "slnt" -12; color: var(--blue); font-size: 15px; line-height: 1.4; }
+  .wrap { max-width: 1340px; margin: 0 auto; padding: 40px 40px 120px; }
+  a { color: var(--lead); text-underline-offset: 3px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* the title block, as on any engineering sheet */
+  .tb { display: grid; grid-template-columns: minmax(0, 1fr) 15rem 15rem; border: 2px solid var(--lead); background: rgba(237, 242, 228, 0.85); }
+  .tb > div { padding: 8px 14px 10px; border-left: 1px solid var(--lead); border-top: 1px solid var(--lead); min-width: 0; }
+  .tb .t { grid-row: span 2; border-left: 0; border-top: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+  .tb .c1 { border-top: 0; }
+  .tb .c2 { border-top: 0; }
+  .tb .wide { grid-column: 1 / -1; border-left: 0; }
+  .tb small { display: block; color: var(--lead-2); font-size: 13px; line-height: 1.3; }
+  .tb .v { font-size: 15px; line-height: 1.35; }
+  h1 { margin: 0; font-size: clamp(40px, 6vw, 76px); line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
+
+  .purpose { max-width: 70ch; margin: 28px 0 0; font-size: 17px; }
+  .purpose strong { font-weight: 700; }
+
+  section { margin-top: 72px; }
+  h2 { font-size: 26px; font-weight: 750; line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 6px; }
+  h2 + .sub { margin: 0 0 28px; color: var(--lead-2); max-width: 70ch; }
+
+  /* work on the left, blue-pencil notes in the right margin, line for line */
+  .ln { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 0 48px; align-items: start; }
+  .ln > .note { padding-top: 4px; border-left: 2px solid rgba(45, 104, 176, 0.35); padding-left: 12px; }
+  .given { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 36px; margin: 0 0 6px; }
+  .given div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dotted var(--lead-2); padding: 3px 0; }
+  .label { font-weight: 700; margin: 22px 0 8px; font-size: 15px; }
+  ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+  ol.steps > li { counter-increment: s; margin: 0 0 18px; }
+  .step { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 7.5rem; gap: 0 12px; align-items: baseline; }
+  .step::before { content: counter(s) "."; font-weight: 700; font-variation-settings: "MONO" 1; }
+  .step b { font-weight: 700; }
+  .step code { display: block; color: var(--lead-2); font-size: 14px; overflow-wrap: anywhere; }
+  .step .sub { display: block; font-size: 15px; font-variation-settings: "MONO" 1; }
+  .step .res { text-align: right; font-weight: 700; font-variation-settings: "MONO" 1; font-size: 17px; align-self: end; }
+  .step.silent { color: var(--lead-2); }
+
+  .answer { border: 2px solid var(--lead); padding: 14px 18px; margin: 8px 0 0; background: rgba(237, 242, 228, 0.9); }
+  .answer p { margin: 0; font-variation-settings: "MONO" 1; font-size: 15px; overflow-wrap: anywhere; }
+  .answer .big { font-variation-settings: "MONO" 0; font-size: 26px; font-weight: 800; margin-top: 8px; letter-spacing: -0.01em; }
+  .answer .big span { text-decoration: underline double; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .check { margin-top: 18px; }
+  .check p { margin: 0 0 4px; }
+  .ok { font-weight: 700; }
+  .ok::after { content: " \2713"; }
+  .no { font-weight: 700; color: var(--red); }
+  .no::after { content: " \2717"; }
+
+  /* sheet 2: the list */
+  .tbl { overflow-x: auto; background: rgba(237, 242, 228, 0.82); border: 2px solid var(--lead); }
+  .grid-row { display: grid; grid-template-columns: 2rem 4.2rem minmax(11rem, 1fr) 5.6rem 6.2rem 4.4rem 5.4rem 4rem 3.6rem 3.8rem 3.8rem 4.6rem 4.4rem 3rem; gap: 0 10px; align-items: baseline; padding: 8px 14px; min-width: 1060px; }
+  .thead { font-size: 13px; color: var(--lead-2); border-bottom: 1px solid var(--lead); line-height: 1.3; align-items: end; }
+  .r { text-align: right; }
+  .n { font-variation-settings: "MONO" 1; font-size: 14.5px; }
+  .tk { font-weight: 700; font-variation-settings: "MONO" 1; }
+  details.row { border-bottom: 1px solid var(--grid-5); }
+  details.row:last-child { border-bottom: 0; }
+  details.row > summary { list-style: none; cursor: pointer; }
+  details.row > summary::-webkit-details-marker { display: none; }
+  details.row > summary:hover { background: rgba(45, 104, 176, 0.06); }
+  details.row[open] > summary { background: rgba(45, 104, 176, 0.1); }
+  .up { font-weight: 700; }
+  .good { color: var(--lead); font-weight: 700; }
+  .good::after { content: "\2713"; margin-left: 3px; font-weight: 400; }
+  .bad { color: var(--red); font-weight: 700; }
+  .bad::after { content: "\2717"; margin-left: 3px; font-weight: 400; }
+  .mini { padding: 6px 14px 16px calc(2.2rem + 26px); font-size: 14px; min-width: 1060px; }
+  .mini div { display: grid; grid-template-columns: 11rem 6rem minmax(0, 1fr); gap: 12px; font-variation-settings: "MONO" 1; }
+  .mini .fvl { font-weight: 700; }
+  .mini .sil { color: var(--lead-2); }
+  .after { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 14px; }
+
+  /* sheet 3 */
+  .prose p { max-width: 66ch; margin: 0 0 14px; }
+  table.board { border-collapse: collapse; width: 100%; max-width: 760px; font-size: 15px; background: rgba(237, 242, 228, 0.82); border: 2px solid var(--lead); }
+  table.board th { text-align: right; font-weight: 400; color: var(--lead-2); font-size: 13px; padding: 8px 14px; border-bottom: 1px solid var(--lead); }
+  table.board td { text-align: right; padding: 7px 14px; border-bottom: 1px solid var(--grid-5); font-variation-settings: "MONO" 1; font-size: 14.5px; }
+  table.board th:first-child, table.board td:first-child { text-align: left; font-variation-settings: "MONO" 0; }
+  table.board tr.this td { font-weight: 700; }
+  table.board tr.yard td { color: var(--lead-2); }
+
+  footer { margin-top: 72px; border-top: 2px solid var(--lead); padding-top: 14px; font-size: 14px; color: var(--lead-2); }
+  footer p { max-width: 80ch; margin: 0 0 8px; }
+
+  @media (max-width: 900px) {
+    .wrap { padding: 20px 16px 96px; }
+    .tb { grid-template-columns: 1fr 1fr; }
+    .tb .t { grid-column: 1 / -1; grid-row: auto; border-bottom: 1px solid var(--lead); }
+    .tb .c1, .tb > div:nth-child(4) { border-left: 0; }
+    .ln { grid-template-columns: 1fr; }
+    .ln > .note { margin: 6px 0 4px 2.4rem; }
+    .given { grid-template-columns: 1fr; }
+    .step { grid-template-columns: 2rem minmax(0, 1fr); }
+    .step .res { grid-column: 2; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="tb">
+    <div class="t"><small>Title</small><h1>Undervalued today</h1></div>
+    <div class="c1"><small>Sheet</small><span class="v">1 of 3, plus the list</span></div>
+    <div class="c2"><small>Date</small><span class="v" id="tb-date"></span></div>
+    <div><small>Prices</small><span class="v" id="tb-prices"></span></div>
+    <div><small>SEC filings through</small><span class="v" id="tb-filings"></span></div>
+    <div class="wide"><small>Subject</small><span class="v">Which steady earners trade furthest below a blended fair value, and how far to trust each number. Not investment advice.</span></div>
+  </header>
+
+  <p class="purpose">Every night this page ranks profitable US companies by how far six valuation models, averaged,
+    sit above the share price. <strong>Every number is shown with its working.</strong> Here is tonight&rsquo;s top
+    name, worked in full.</p>
+
+  <section>
+    <h2 id="ex-title"></h2>
+    <p class="sub">Is the price cheap against what the business earns? Six textbook models, one company&rsquo;s own numbers.</p>
+
+    <div class="ln">
+      <div>
+        <div class="label">Given</div>
+        <div class="given mono" id="given"></div>
+      </div>
+      <p class="note">r = the 10-year Treasury at 4.3%, plus 4.7% for owning a stock. Every value below moves with it.</p>
+    </div>
+    <div class="ln">
+      <div><div class="label">Find</div><p style="margin:0 0 6px">Fair value a share, then how far it sits above the price.</p></div>
+      <span></span>
+    </div>
+    <div class="label">Working</div>
+    <ol class="steps" id="steps"></ol>
+
+    <div class="ln">
+      <div class="answer" id="answer"></div>
+      <p class="note" id="spread-note"></p>
+    </div>
+    <div class="ln check">
+      <div id="check"></div>
+      <p class="note">A big gap on its own has not predicted returns. These two checks did.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sheet 2. Tonight&rsquo;s list</h2>
+    <p class="sub">Ranked by the gap, widest first. Select a row for its working. &#10003; buying back shares, or an F-score of 7 and up; &#10007; issuing over 3% a year, or 3 and under.</p>
+    <div class="tbl"><div id="list"></div></div>
+    <div class="after"><a href="#">Download CSV</a><a href="#">Download JSON</a></div>
+  </section>
+
+  <section>
+    <h2>Sheet 3. Checking the method</h2>
+    <p class="sub">What this project&rsquo;s own tests say about the number above, and the public record since it started.</p>
+    <div class="ln prose">
+      <div>
+        <p><strong>The size of the gap has not predicted returns.</strong> <span id="ev-gap"></span></p>
+        <p><strong>What held up.</strong> <span id="ev-held"></span></p>
+      </div>
+      <p class="note">So read the gap last, not first.</p>
+    </div>
+    <div class="ln" style="margin-top:24px">
+      <table class="board" id="board"></table>
+      <p class="note" id="board-note"></p>
+    </div>
+  </section>
+
+  <footer><p id="notice"></p>
+    <p>Universe: companies with a 10-K on file, a ticker, positive revenue and a market cap of at least $2B, profitable now and in most of the last five years; financials left out. Survivorship-biased: it only sees companies still listed.</p></footer>
+</div>
+<script>
+const D = {"meta": {"asof": "2026-12-07", "filings_through": "2026-09-30", "generated": "2026-12-08 02:14 UTC", "record_since": "2026-09-08", "nights": 91, "treasury": 0.043, "discount": 0.09, "cap_min": 2000, "scoreboard": [{"name": "Undervalued list (top 30)", "this": true, "ret": 0.008, "vs": -0.006}, {"name": "Final screen (top 30)", "ret": 0.019, "vs": 0.005}, {"name": "No heavy diluters", "ret": 0.016, "vs": 0.002}, {"name": "Cash returners (top fifth)", "ret": 0.012, "vs": -0.002}, {"name": "Quality + value (top fifth)", "ret": 0.021, "vs": 0.007}, {"name": "Universe (all)", "yard": true, "ret": 0.014, "vs": null}, {"name": "S&P 500 (SPY)", "yard": true, "ret": 0.011, "vs": null}], "records": 64, "months": 2}, "rows": [{"ticker": "HRLN", "company": "Harland Freight Systems", "price": 18.4, "fair_value": 35.75, "upside": 0.943, "pe": 6.1, "dy": 0.038, "profit_years": 5, "share_growth": -0.024, "f_score": 7, "rev": 0.04, "cash": 1.12, "de": 0.6, "eps": 3.02, "bvps": 21.4, "fcfps": 3.38, "dps": 0.7, "g": 0.04, "n_models": 6, "models": {"dcf": 59.64, "lynch": 23.54, "graham_number": 38.11, "graham_revised": 48.66, "ddm": 11.04, "epv": 33.52}, "rank": 1}, {"ticker": "PLMT", "company": "Palmetto Regional Telecom", "price": 12.9, "fair_value": 22.95, "upside": 0.7788, "pe": 5.4, "dy": 0.0612, "profit_years": 4, "share_growth": 0.001, "f_score": 4, "rev": -0.02, "cash": 1.32, "de": 2.4, "eps": 2.39, "bvps": 9.8, "fcfps": 3.15, "dps": 0.79, "g": 0, "n_models": 6, "models": {"dcf": 41.24, "lynch": 14.63, "graham_number": 22.95, "graham_revised": 19.85, "ddm": 12.46, "epv": 26.54}, "rank": 2}, {"ticker": "OBRN", "company": "Osborne Agricultural Supply", "price": 41.8, "fair_value": 71.82, "upside": 0.7182, "pe": 7.0, "dy": 0.022, "profit_years": 4, "share_growth": -0.031, "f_score": 8, "rev": 0.06, "cash": 0.96, "de": 0.9, "eps": 5.97, "bvps": 30.2, "fcfps": 5.73, "dps": 0.92, "g": 0.06, "n_models": 6, "models": {"dcf": 117.71, "lynch": 48.97, "graham_number": 63.7, "graham_revised": 119.69, "ddm": 14.51, "epv": 66.35}, "rank": 3}, {"ticker": "CRDL", "company": "Cardinal Auto Parts Group", "price": 74.25, "fair_value": 126.5, "upside": 0.7037, "pe": 8.6, "dy": 0.0, "profit_years": 5, "share_growth": -0.048, "f_score": 8, "rev": 0.07, "cash": 1.03, "de": 0.5, "eps": 8.63, "bvps": 41.0, "fcfps": 8.89, "dps": 0, "g": 0.07, "n_models": 5, "models": {"dcf": 196.95, "lynch": 60.44, "graham_number": 89.24, "graham_revised": 189.94, "ddm": null, "epv": 95.93}, "rank": 4}, {"ticker": "WLDN", "company": "Walden Building Products", "price": 47.1, "fair_value": 79.2, "upside": 0.6814, "pe": 8.0, "dy": 0.02, "profit_years": 5, "share_growth": -0.009, "f_score": 7, "rev": 0.08, "cash": 0.94, "de": 0.6, "eps": 5.89, "bvps": 29.8, "fcfps": 5.53, "dps": 0.94, "g": 0.08, "n_models": 6, "models": {"dcf": 132.21, "lynch": 58.85, "graham_number": 62.83, "graham_revised": 141.04, "ddm": 14.82, "epv": 65.42}, "rank": 5}, {"ticker": "VNTR", "company": "Ventura Specialty Chemicals", "price": 56.7, "fair_value": 86.8, "upside": 0.5309, "pe": 7.2, "dy": 0.019, "profit_years": 5, "share_growth": -0.012, "f_score": 6, "rev": 0.05, "cash": 0.91, "de": 0.7, "eps": 7.88, "bvps": 38.9, "fcfps": 7.17, "dps": 1.08, "g": 0.05, "n_models": 6, "models": {"dcf": 136.44, "lynch": 54.38, "graham_number": 83.02, "graham_revised": 142.45, "ddm": 17.03, "epv": 87.5}, "rank": 6}, {"ticker": "KESL", "company": "Kestrel Home Furnishings", "price": 23.15, "fair_value": 34.34, "upside": 0.4833, "pe": 6.0, "dy": 0.0289, "profit_years": 5, "share_growth": 0.003, "f_score": 5, "rev": 0.02, "cash": 0.88, "de": 0.4, "eps": 3.86, "bvps": 14.1, "fcfps": 3.4, "dps": 0.67, "g": 0.02, "n_models": 6, "models": {"dcf": 51.57, "lynch": 18.88, "graham_number": 34.99, "graham_revised": 47.16, "ddm": 10.57, "epv": 42.87}, "rank": 7}, {"ticker": "SLTM", "company": "Saltmarsh Outdoor Equipment", "price": 22.3, "fair_value": 32.8, "upside": 0.471, "pe": 6.4, "dy": 0.0242, "profit_years": 4, "share_growth": 0.011, "f_score": 5, "rev": 0.03, "cash": 0.82, "de": 0.8, "eps": 3.48, "bvps": 15.2, "fcfps": 2.86, "dps": 0.54, "g": 0.03, "n_models": 6, "models": {"dcf": 46.78, "lynch": 18.89, "graham_number": 34.52, "graham_revised": 49.4, "ddm": 8.52, "epv": 38.72}, "rank": 8}, {"ticker": "QNCY", "company": "Quincy Water Technologies", "price": 52.4, "fair_value": 75.97, "upside": 0.4498, "pe": 9.4, "dy": 0.012, "profit_years": 5, "share_growth": -0.004, "f_score": 6, "rev": 0.09, "cash": 0.9, "de": 0.7, "eps": 5.57, "bvps": 22.7, "fcfps": 5.02, "dps": 0.63, "g": 0.09, "n_models": 6, "models": {"dcf": 129.28, "lynch": 56.87, "graham_number": 53.36, "graham_revised": 144.44, "ddm": 9.93, "epv": 61.94}, "rank": 9}, {"ticker": "TMRK", "company": "Tamarack Paper & Packaging", "price": 31.05, "fair_value": 44.49, "upside": 0.4328, "pe": 5.6, "dy": 0.0461, "profit_years": 5, "share_growth": 0.058, "f_score": 3, "rev": -0.01, "cash": 0.74, "de": 1.8, "eps": 5.54, "bvps": 26.5, "fcfps": 4.1, "dps": 1.43, "g": 0, "n_models": 6, "models": {"dcf": 53.66, "lynch": 25.54, "graham_number": 57.5, "graham_revised": 46.08, "ddm": 22.55, "epv": 61.61}, "rank": 10}, {"ticker": "MRDN", "company": "Meridian Freightways", "price": 88.4, "fair_value": 121.19, "upside": 0.3709, "pe": 8.6, "dy": 0.011, "profit_years": 5, "share_growth": -0.02, "f_score": 7, "rev": 0.06, "cash": 0.99, "de": 0.4, "eps": 10.28, "bvps": 52.0, "fcfps": 10.18, "dps": 0.97, "g": 0.06, "n_models": 6, "models": {"dcf": 208.96, "lynch": 72.95, "graham_number": 109.67, "graham_revised": 206.04, "ddm": 15.3, "epv": 114.21}, "rank": 11}, {"ticker": "ASHR", "company": "Ashford Staffing Solutions", "price": 19.75, "fair_value": 26.74, "upside": 0.3542, "pe": 5.2, "dy": 0.0309, "profit_years": 4, "share_growth": 0.042, "f_score": 2, "rev": -0.04, "cash": 0.69, "de": 1.1, "eps": 3.8, "bvps": 11.3, "fcfps": 2.62, "dps": 0.61, "g": 0, "n_models": 6, "models": {"dcf": 34.28, "lynch": 11.73, "graham_number": 31.08, "graham_revised": 31.57, "ddm": 9.62, "epv": 42.2}, "rank": 12}, {"ticker": "NRTH", "company": "Northgate Industrial Tools", "price": 64.9, "fair_value": 86.24, "upside": 0.3288, "pe": 8.4, "dy": 0.016, "profit_years": 5, "share_growth": -0.016, "f_score": 8, "rev": 0.05, "cash": 1.01, "de": 0.5, "eps": 7.73, "bvps": 33.1, "fcfps": 7.8, "dps": 1.04, "g": 0.05, "n_models": 6, "models": {"dcf": 148.57, "lynch": 51.01, "graham_number": 75.86, "graham_revised": 139.76, "ddm": 16.4, "epv": 85.85}, "rank": 13}, {"ticker": "BRKS", "company": "Brookside Medical Supply", "price": 28.6, "fair_value": 37.33, "upside": 0.3051, "pe": 6.8, "dy": 0.014, "profit_years": 5, "share_growth": 0.006, "f_score": 6, "rev": 0.03, "cash": 0.85, "de": 0.3, "eps": 4.21, "bvps": 12.4, "fcfps": 3.58, "dps": 0.4, "g": 0.03, "n_models": 6, "models": {"dcf": 58.53, "lynch": 18.5, "graham_number": 34.26, "graham_revised": 59.63, "ddm": 6.31, "epv": 46.73}, "rank": 14}, {"ticker": "GLNF", "company": "Glenfield Food Brands", "price": 36.2, "fair_value": 46.2, "upside": 0.2762, "pe": 7.0, "dy": 0.034, "profit_years": 5, "share_growth": 0.002, "f_score": 5, "rev": 0.01, "cash": 1.07, "de": 1.3, "eps": 5.17, "bvps": 18.6, "fcfps": 5.53, "dps": 1.23, "g": 0.01, "n_models": 6, "models": {"dcf": 77.98, "lynch": 22.74, "graham_number": 46.52, "graham_revised": 53.09, "ddm": 19.4, "epv": 57.46}, "rank": 15}]};
+const M = D.meta, ROWS = D.rows;
+const MINUS = "−";
+const money = v => v == null ? "—" : "$" + v.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (v, d = 0, sign = true) => {
+  if (v == null) return "—";
+  const s = (Math.abs(v) * 100).toFixed(d) + "%";
+  return v < 0 ? MINUS + s : (sign && v > 0 ? "+" + s : s);
+};
+const num = (v, d = 1) => v == null ? "—" : v.toFixed(d);
+const yld = v => v ? (v * 100).toFixed(1) + "%" : "—";
+const signal = (col, v) => col === "share_growth" ? (v < 0 ? "good" : v > 0.03 ? "bad" : "")
+  : col === "f_score" ? (v >= 7 ? "good" : v <= 3 ? "bad" : "") : "";
+const fmtDate = s => new Date(s + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
+const MODELS = [
+  {key: "dcf", label: "Two-stage DCF",
+   formula: "value = Σ FCF·(1+g)^t / (1+r)^t for t = 1…N, plus [FCF·(1+g)^N·(1+g_term) / (r − g_term)] / (1+r)^N",
+   idea: "A share is worth the cash the business will hand its owners, with cash further out worth less than cash now.",
+   misleads: "The terminal lump is most of the answer (about 57% of it for a 5% grower), so the value is largely a bet on the perpetuity."},
+  {key: "lynch", label: "Peter Lynch", formula: "value = EPS × (growth% + dividend yield%)",
+   idea: "A growth company is fairly priced at a P/E equal to its growth rate, and a dividend adds to that.",
+   misleads: "Growth is the whole answer, and here it comes from a five-year revenue trend rather than analyst forecasts."},
+  {key: "graham_number", label: "Graham number", formula: "value = √(22.5 × EPS × book value per share)",
+   idea: "Graham’s two defensive screens, at most 15× earnings and 1.5× book, folded into one ceiling.",
+   misleads: "A ceiling for a defensive buy, not an estimate of worth. It understates asset-light businesses."},
+  {key: "graham_revised", label: "Graham revised", formula: "value = EPS × (8.5 + 2g) × 4.4 / Y",
+   idea: "Graham’s 1962 table: 8.5× earnings at no growth, two more turns per point of growth, rescaled for bond yields.",
+   misleads: "Graham later disowned it as too crude, and it marks every company up as bond yields fall."},
+  {key: "ddm", label: "Dividend discount", formula: "value = D1 / (r − g) = dividend × (1 + g) / (r − g)",
+   idea: "Value only the cash actually paid out, as a perpetuity growing at g.",
+   misleads: "Values a real dividend grower as if it grew 2.5% forever, so it is usually the lowest of the six."},
+  {key: "epv", label: "Earnings power", formula: "value = EPS / r",
+   idea: "Growth is the least knowable input, so drop it and capitalise what the business earns today.",
+   misleads: "A single multiple: a pure restatement of the discount rate you chose."},
+];
+function arith(r, k) {
+  const g = (r.g * 100).toFixed(1), eps = r.eps.toFixed(2);
+  switch (k) {
+    case "dcf": return `${money(r.fcfps)} free cash a share, grown ${g}% a year for 10 years, then 2.5% forever, discounted at 9.0%`;
+    case "lynch": return `${eps} × (${g} + ${(r.dy * 100).toFixed(1)})`;
+    case "graham_number": return `√(22.5 × ${eps} × ${r.bvps.toFixed(2)})`;
+    case "graham_revised": return `${eps} × (8.5 + 2 × ${g}) × 4.4 / 4.5`;
+    case "ddm": return r.dps > 0 ? `${r.dps.toFixed(2)} × 1.025 / (0.09 − 0.025)` : "Pays no dividend, so this model gives no value";
+    case "epv": return `${eps} / 0.09`;
+  }
+}
+const EVIDENCE = {
+  gap: "Tested on this project’s own data back to 2012, a wider gap between fair value and price did not go with a better return over the following year, and the thirty widest gaps did no better than the average company they were chosen from. Usually the market knows why a stock is cheap.",
+  held: "In a test whose rules were fixed before its results were seen, two things did hold up: companies that are not issuing new shares, and companies with a high Piotroski F-score (nine yes-or-no checks of whether the business is getting financially stronger). A cheap company that is diluting its owners, or weakening, is the usual way a gap stays wide.",
+};
+const NOTICE = "Not investment advice. This is a screener’s output, for research and learning: the numbers come straight from SEC filings and simple valuation models, and can be wrong or out of date. Do your own research before buying or selling anything.";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function conceptTag(n, name) {
+  const a = document.createElement("a");
+  a.href = "index.html";
+  a.className = "concept-tag";
+  a.textContent = `Concept ${n} of 4: ${name}. Sample data, fictional companies.`;
+  a.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:50;font:500 12px/1.3 system-ui,sans-serif;"
+    + "background:#fff;color:#222;padding:7px 11px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);text-decoration:none;max-width:calc(100vw - 24px)";
+  document.body.appendChild(a);
+}
+
+const T = ROWS[0];
+$("#tb-date").textContent = "8 Dec 2026, nightly";
+$("#tb-prices").textContent = "Close of " + fmtDate(M.asof);
+$("#tb-filings").textContent = fmtDate(M.filings_through);
+$("#ex-title").textContent = `Sheet 1. Worked example: ${T.company} (${T.ticker})`;
+const giv = [
+  ["Price", money(T.price)], ["EPS, 5-year median", money(T.eps)], ["Book value a share", money(T.bvps)],
+  ["Free cash a share", money(T.fcfps)], ["Dividend a share", money(T.dps)], ["Growth g, 5-yr revenue trend", (T.g * 100).toFixed(1) + "%"],
+  ["Required return r", "9.0%"], ["AAA bond yield Y", "4.5%"],
+];
+$("#given").innerHTML = giv.map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join("");
+const NOTES = {
+  dcf: "About 57% of this is the terminal lump: a bet on “forever”.",
+  lynch: "Growth is the whole answer, and it’s a 5-year revenue trend, not a forecast.",
+  graham_number: "A ceiling for a cautious buyer, not an estimate of worth.",
+  graham_revised: `Steps 2, 3, 4 and 6 all multiply the same ${money(T.eps)}. Six models, about two opinions.`,
+  ddm: "Lowest of the six, as usual: it assumes 2.5% growth forever.",
+  epv: "Just EPS at 11.1×. Change r and this changes one for one.",
+};
+$("#steps").innerHTML = MODELS.map(m => {
+  const v = T.models[m.key];
+  return `<li class="ln"><div class="step ${v == null ? "silent" : ""}"><span><b>${m.label}</b><code>${esc(m.formula)}</code><span class="sub">= ${esc(arith(T, m.key))}</span></span><span class="res">${v == null ? "none" : "= " + money(v)}</span></div><p class="note">${NOTES[m.key]}</p></li>`;
+}).join("");
+const vals = MODELS.map(m => T.models[m.key]).filter(v => v != null);
+$("#answer").innerHTML = `<p>Fair value = (${vals.map(v => v.toFixed(2)).join(" + ")}) / ${vals.length}</p>
+  <p>Upside = ${T.fair_value.toFixed(2)} / ${T.price.toFixed(2)} − 1</p>
+  <p class="big">Fair value <span>${money(T.fair_value)}</span>, upside <span>${pct(T.upside)}</span></p>`;
+$("#spread-note").textContent = `The models run from ${money(Math.min(...vals))} to ${money(Math.max(...vals))}. That spread is as much the answer as the mean is.`;
+const shCls = T.share_growth < 0 ? "ok" : T.share_growth > 0.03 ? "no" : "";
+const fsCls = T.f_score >= 7 ? "ok" : T.f_score <= 3 ? "no" : "";
+$("#check").innerHTML = `<div class="label" style="margin-top:0">Check</div>
+  <p>Share count over the last year: <span class="${shCls}">${pct(T.share_growth, 1)}</span>, buying back shares.</p>
+  <p>Piotroski F-score: <span class="${fsCls}">${T.f_score} of 9</span>, getting financially stronger.</p>`;
+
+const head = ["#", "Ticker", "Company", "Price", "Fair value", "Upside", "Shares, 1y", "F-score", "P/E 5y", "Yield", "Profit yrs", "Revenue growth", "Cash conv.", "D/E"];
+const right = new Set([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+$("#list").innerHTML = `<div class="grid-row thead" aria-hidden="true">${head.map((h, i) => `<span class="${right.has(i) ? "r" : ""}">${h}</span>`).join("")}</div>`
+  + ROWS.map(r => `<details class="row"><summary class="grid-row">
+    <span class="n">${r.rank}</span><span class="tk">${r.ticker}</span><span>${esc(r.company)}</span>
+    <span class="r n">${money(r.price)}</span><span class="r n">${money(r.fair_value)}</span><span class="r n up">${pct(r.upside)}</span>
+    <span class="r n ${signal("share_growth", r.share_growth)}">${pct(r.share_growth, 1)}</span><span class="r n ${signal("f_score", r.f_score)}">${r.f_score}</span>
+    <span class="r n">${num(r.pe)}</span><span class="r n">${yld(r.dy)}</span><span class="r n">${r.profit_years}</span>
+    <span class="r n">${pct(r.rev)}</span><span class="r n">${pct(r.cash, 0, false)}</span><span class="r n">${num(r.de)}</span>
+  </summary><div class="mini">
+    ${MODELS.map(m => { const v = r.models[m.key]; return `<div class="${v == null ? "sil" : ""}"><span>${m.label}</span><span class="r">${v == null ? "none" : money(v)}</span><span>${esc(arith(r, m.key))}</span></div>`; }).join("")}
+    <div class="fvl"><span>Fair value</span><span class="r">${money(r.fair_value)}</span><span>mean of ${r.n_models}, so upside ${pct(r.upside)}</span></div>
+  </div></details>`).join("");
+
+$("#ev-gap").textContent = EVIDENCE.gap;
+$("#ev-held").textContent = EVIDENCE.held;
+$("#board").innerHTML = `<thead><tr><th>List, scored since ${fmtDate(M.record_since)}</th><th>1-month return</th><th>vs all companies</th></tr></thead><tbody>`
+  + M.scoreboard.map(s => `<tr class="${s.this ? "this" : s.yard ? "yard" : ""}"><td>${esc(s.name)}${s.this ? ", this page" : ""}</td><td>${pct(s.ret, 1)}</td><td>${s.vs == null ? "—" : pct(s.vs, 1)}</td></tr>`).join("") + "</tbody>";
+$("#board-note").textContent = `${M.records} nightly records over ${M.months} months. Far too few to tell skill from luck: a year is the least worth reading.`;
+$("#notice").textContent = NOTICE;
+conceptTag(3, "Show the work");
+</script>
+</body>
+</html>
