@@ -95,7 +95,7 @@ lti explain-models               # what each of the six equations does, and what
 lti undervalued --top 30 --market-cap-min 2000 --min-profit-years 4
 #     --include-financials    keep banks, insurers, REITs and BDCs
 #     --format html|json|csv  prints that instead of a table
-#     --out DIR               writes index.html + undervalued.{json,csv} (the public snapshot)
+#     --out DIR               writes index.html + record.html + undervalued.{json,csv} (the public snapshot)
 
 # 4d. Keep score going forward (see "Track record" below)
 lti track-record                 # write down what each tracked strategy holds today (the nightly job does)
@@ -775,7 +775,7 @@ version did 10.1% against 12.4%. The fair-value upside has no measurable IC eith
 (t ≈ 0.5), while consistency does: `profit_years` has the strongest IC of any metric here
 (0.08, t 2.4). So this is a list of candidates to research, not a buy list — and the page
 says so. Also on the CLI as `lti undervalued`; with `--out DIR` it writes a self-contained
-`index.html` + `undervalued.{json,csv}`, which `deploy/` publishes nightly to
+`index.html` + `record.html` + `undervalued.{json,csv}`, which `deploy/` publishes nightly to
 `domalouf.com/invest/` as the public daily list.
 
 Those figures predate the successor links and price-seam fix; re-measured after them
@@ -784,13 +784,23 @@ Those figures predate the successor links and price-seam fix; re-measured after 
 against 12.2% for their universe, ahead in 6 of 14 years — no worse than average, and no
 better. Share issuance (t −2.9) and the F-score (t 4.1) rank returns in the same run.
 
-**The public page says all of this itself.** Above the table: that the gap hasn't
-predicted returns, and what has. In the table: *Share count, 1y* and *F-score* beside
-every name, green for a buyback or a score of 7+, red for more than 3% dilution or a score
-of 3 or less — the usual reasons a gap stays wide. Below it: a **scoreboard** of every
-forward-tracked list (`lti.track`) against the universe and SPY at each horizon that has
-come due, with how many months of records that is. `undervalued.json` carries the same
-rows as `scoreboard`.
+**The public page says all of this itself.** Each name is drawn as a line on a shared log
+scale from its price (a dot) to its blended fair value (a ring), with every model the blend
+averaged as a tick along it, so the spread between the models — how far the mean can be
+trusted — is on the page rather than in the caveats. Before the gap, under the heading
+*Held up in testing*: *Shares, 1y* and *F-score*, green for a buyback or a score of 7+, red
+for more than 3% dilution or a score of 3 or less — the usual reasons a gap stays wide.
+Each row opens to its arithmetic. Under the list: that the gap hasn't predicted returns and
+what has, then a **scoreboard** of every forward-tracked list (`lti.track`) against the
+universe and SPY at each horizon that has come due, with how many months of records that is.
+`undervalued.json` carries the same rows as `scoreboard`.
+
+**`record.html`** keeps that score on a page of its own: a light for every night a record
+was written, on a board of the three years it takes to be worth believing, then each tracked
+list's return at 1, 3, 6 and 12 months as it comes due, and what each list is. Both pages are
+script-free and fetch nothing: their fonts (Public Sans; Big Shoulders Display and Atkinson
+Hyperlegible Next, all SIL OFL) are inlined from `src/lti/assets/fonts/`. The design
+concepts they came from are in `design/homepage-concepts/`.
 
 ### 💼 Portfolio — your own account, against the same money in SPY
 The journal scores decisions but not how much money rode on them; this keeps the account
@@ -1006,7 +1016,7 @@ src/lti/
   history.py       five years of filings, point in time: normalized EPS/FCF, consistency, growth
   valuation.py     intrinsic-value models (DCF, Lynch, Graham, DDM, EPV) + rank_undervalued
                    MODEL_DOCS explains each equation; explain() prints it with a company's numbers
-  report.py        render the undervalued list to static index.html / .json / .csv
+  report.py        render the undervalued list to static index.html / record.html / .json / .csv
   pit.py           point-in-time snapshots: split-correct, operating companies, priced
   ranking.py       ScreenSpec + composite percentile-rank selection
   backtest.py      annual-rebalance engine, universe benchmark, rebalance-month spread

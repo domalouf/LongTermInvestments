@@ -635,20 +635,24 @@ def cmd_undervalued(args: argparse.Namespace) -> None:
     if args.out:
         # the published page keeps score: how this list and the other tracked ones have done
         # since each was recorded. A problem there mustn't hold the list back.
-        board = labels = since = None
+        board = labels = notes = since = dates = None
         try:
             from lti import track
 
             records = track.load_records()
+            labels = {s.name: s.label for s in track.STRATEGIES}
+            notes = {s.name: s.why for s in track.STRATEGIES}
             if not records.empty:
                 board = track.summary(track.performance(records, px))
-                labels = {s.name: s.label for s in track.STRATEGIES}
                 since = str(records["record_date"].min().date())
+                # one light each on record.html: the nights a record was actually written
+                dates = sorted(str(d) for d in records["record_date"].dt.date.unique())
         except Exception as exc:  # noqa: BLE001
             print(f"scoreboard skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
         written = report.write_artifacts(
             ranked, args.out, asof=asof, params=params, assumptions=assumptions, filings_through=through,
-            scoreboard=board, strategy_labels=labels, record_since=since,
+            scoreboard=board, strategy_labels=labels, strategy_notes=notes, record_since=since,
+            record_dates=dates,
         )
         for p in written:
             print("wrote", p)

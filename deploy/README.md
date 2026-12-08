@@ -32,7 +32,8 @@ snapshot is copied straight into the local web root.
    A failure is logged, not fatal. A copy then goes to `LTI_TRACK_BACKUP`
    (`~/backups/lti-track/` in the shipped unit) — see "Backing up the track record".
 4. `lti undervalued --out build/invest` — regenerates `index.html`,
-   `undervalued.json`, `undervalued.csv`.
+   `record.html` (the track record, linked from the scoreboard), `undervalued.json`,
+   `undervalued.csv`.
 5. `rsync` those into `~/site/www/invest/`, the site's web root.
 
 ### One-time setup — the web root
