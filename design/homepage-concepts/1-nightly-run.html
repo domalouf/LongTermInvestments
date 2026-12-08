@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undervalued today: concept 1, Nightly run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500;700&family=Doto:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --desk: #d3d6cc;
+    --paper: #f8f9f2;
+    --band: #ddead3;
+    --ink: #25302a;
+    --ink-2: #5c6a61;
+    --red: #b2342b;
+    --perf: #b7c1ad;
+    --lh: 24px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--desk); }
+  body {
+    margin: 0; padding: 48px 16px 96px;
+    color: var(--ink);
+    font: 400 13px/var(--lh) "Azeret Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums; font-variant-ligatures: none;
+  }
+  /* one continuous form: sheets butt together at a perforated fold */
+  .form { max-width: 1340px; margin: 0 auto; }
+  .sheet {
+    position: relative; background: var(--paper);
+    padding: 0 56px;
+  }
+  .sheet + .sheet { border-top: 2px dotted var(--perf); }
+  /* tractor-feed margins */
+  .sheet::before, .sheet::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 40px;
+    background: radial-gradient(circle at 50% 24px, var(--desk) 0 6px, transparent 6.5px) 0 0 / 40px 48px repeat-y;
+  }
+  .sheet::before { left: 0; border-right: 1px dashed var(--perf); }
+  .sheet::after { right: 0; border-left: 1px dashed var(--perf); }
+  /* the green bar: three lines of band, three of paper, set on the same 24px line grid as the type */
+  .print {
+    padding: 48px 24px 72px;
+    background: repeating-linear-gradient(to bottom, var(--band) 0 72px, transparent 72px 144px);
+    background-position: 0 48px;
+    overflow-x: auto;
+  }
+  .runhead {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 3ch;
+    text-transform: uppercase; color: var(--ink-2); white-space: nowrap;
+  }
+  h1 {
+    font: 900 clamp(48px, 8.4vw, 104px)/96px "Doto", monospace;
+    margin: 24px 0 0; letter-spacing: -0.01em;
+  }
+  h2 { font: 900 30px/48px "Doto", monospace; margin: 24px 0 24px; }
+  p { margin: 0 0 24px; max-width: 78ch; }
+  .lede { font-size: 14px; }
+  .warn { color: var(--red); }
+  .rule { white-space: nowrap; overflow: hidden; color: var(--ink-2); user-select: none; }
+
+  /* the report: one 24px printed line per company, columns in ch like a 132-column printout */
+  .report { min-width: 136ch; }
+  .line, .head {
+    display: grid; align-items: end; column-gap: 2ch;
+    grid-template-columns: 2ch 3ch 5ch 26ch 9ch 9ch 16ch 5ch 6ch 4ch 7ch 3ch 6ch 5ch 4ch;
+  }
+  .head { line-height: var(--lh); height: 48px; color: var(--ink-2); }
+  .head span { white-space: normal; }
+  .line > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r { text-align: right; }
+  .tick { font-weight: 700; }
+  .bad { color: var(--red); }
+  .up .bar { color: var(--ink-2); letter-spacing: -0.05em; }
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+  summary:hover { background: rgba(37, 48, 42, 0.07); }
+  summary:focus-visible { outline: 2px dashed var(--ink); outline-offset: -2px; }
+  summary .tog::before { content: "+"; color: var(--ink-2); }
+  details[open] summary .tog::before { content: "\2212"; color: var(--ink); }
+  details[open] summary { font-weight: 700; }
+
+  /* an opened company's arithmetic, printed indented, with dot leaders */
+  .work { padding: 0 0 24px 7ch; }
+  .work .w {
+    display: grid; grid-template-columns: 24ch 10ch minmax(0, 1fr); column-gap: 2ch;
+  }
+  .lead { display: flex; overflow: hidden; white-space: nowrap; }
+  .lead::after { content: " . . . . . . . . . . . . . . . . . . . . . . ."; color: var(--ink-2); }
+  .work .fv { font-weight: 700; }
+  .work .silent { color: var(--ink-2); }
+  .work .inputs { color: var(--ink-2); max-width: 104ch; }
+
+  .foot { color: var(--ink-2); }
+  a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
+  .links a { margin-right: 3ch; }
+
+  /* scoreboard */
+  .board { min-width: 80ch; }
+  .board .b { display: grid; grid-template-columns: 42ch 14ch 18ch; column-gap: 2ch; }
+  .board .this { font-weight: 700; }
+  .board .yard { color: var(--ink-2); }
+
+  /* equations: name, formula, then the idea and the catch */
+  .eq { margin-bottom: 24px; max-width: 104ch; }
+  .eq b { display: block; }
+  .eq code { font: inherit; display: block; }
+  .eq .catch { color: var(--ink-2); }
+  ul { margin: 0 0 24px; padding-left: 3ch; max-width: 92ch; }
+
+  @media (max-width: 760px) {
+    body { padding: 24px 8px 96px; }
+    .sheet { padding: 0 20px; }
+    .sheet::before, .sheet::after { width: 16px; background-size: 16px 48px;
+      background-image: radial-gradient(circle at 50% 24px, var(--desk) 0 4px, transparent 4.5px); }
+    .print { padding: 24px 6px 48px; }
+    .runhead span:nth-child(2) { display: none; }
+    h1 { font-size: 52px; line-height: 48px; margin-top: 48px; }
+  }
+</style>
+</head>
+<body>
+<div class="form">
+
+  <section class="sheet"><div class="print">
+    <div class="runhead" id="runhead1"></div>
+    <h1>Undervalued today</h1>
+    <p class="lede" id="lede"></p>
+    <p class="warn">Not investment advice. A wide gap has not predicted returns here. Read each one against
+      the share count and the F-score, the two columns that did hold up.</p>
+    <div class="rule" aria-hidden="true" id="rule1"></div>
+    <div class="report" id="report"></div>
+    <div class="rule" aria-hidden="true" id="rule2"></div>
+    <p class="foot" id="tally"></p>
+    <p class="foot">* buying back shares, or an F-score of 7 and up. <span class="bad">Red:</span> issuing more
+      than 3% more shares a year, or an F-score of 3 and under. Select a line to print its arithmetic.</p>
+    <p class="links"><a href="#">Download CSV</a><a href="#">Download JSON</a></p>
+  </div></section>
+
+  <section class="sheet"><div class="print">
+    <div class="runhead" id="runhead2"></div>
+    <h2>Read this as a research list</h2>
+    <p><b>The size of the gap has not predicted returns.</b> <span id="ev-gap"></span></p>
+    <p><b>What held up.</b> <span id="ev-held"></span></p>
+    <h2>Scoreboard</h2>
+    <p id="score-lede"></p>
+    <div class="board" id="board"></div>
+  </div></section>
+
+  <section class="sheet"><div class="print">
+    <div class="runhead" id="runhead3"></div>
+    <h2>The six valuation equations</h2>
+    <div id="eqs"></div>
+    <h2>How this works</h2>
+    <ul>
+      <li>Universe: companies whose latest 10-K was filed by the as-of date, with a ticker, positive revenue and a market cap of at least $2B. Financials and business development companies are left out.</li>
+      <li>Fair value is the mean of the models that produced a number, run on normalized earnings: the median of the last five years, not the latest year alone. Upside is fair value divided by price, minus one.</li>
+      <li>Only steady earners: profitable now and in most of the last five years.</li>
+      <li>The universe is survivorship-biased: it can only see companies that are still listed.</li>
+    </ul>
+    <p class="warn" id="notice"></p>
+  </div></section>
+
+</div>
+<script>
+const D = {"meta": {"asof": "2026-12-07", "filings_through": "2026-09-30", "generated": "2026-12-08 02:14 UTC", "record_since": "2026-09-08", "nights": 91, "treasury": 0.043, "discount": 0.09, "cap_min": 2000, "scoreboard": [{"name": "Undervalued list (top 30)", "this": true, "ret": 0.008, "vs": -0.006}, {"name": "Final screen (top 30)", "ret": 0.019, "vs": 0.005}, {"name": "No heavy diluters", "ret": 0.016, "vs": 0.002}, {"name": "Cash returners (top fifth)", "ret": 0.012, "vs": -0.002}, {"name": "Quality + value (top fifth)", "ret": 0.021, "vs": 0.007}, {"name": "Universe (all)", "yard": true, "ret": 0.014, "vs": null}, {"name": "S&P 500 (SPY)", "yard": true, "ret": 0.011, "vs": null}], "records": 64, "months": 2}, "rows": [{"ticker": "HRLN", "company": "Harland Freight Systems", "price": 18.4, "fair_value": 35.75, "upside": 0.943, "pe": 6.1, "dy": 0.038, "profit_years": 5, "share_growth": -0.024, "f_score": 7, "rev": 0.04, "cash": 1.12, "de": 0.6, "eps": 3.02, "bvps": 21.4, "fcfps": 3.38, "dps": 0.7, "g": 0.04, "n_models": 6, "models": {"dcf": 59.64, "lynch": 23.54, "graham_number": 38.11, "graham_revised": 48.66, "ddm": 11.04, "epv": 33.52}, "rank": 1}, {"ticker": "PLMT", "company": "Palmetto Regional Telecom", "price": 12.9, "fair_value": 22.95, "upside": 0.7788, "pe": 5.4, "dy": 0.0612, "profit_years": 4, "share_growth": 0.001, "f_score": 4, "rev": -0.02, "cash": 1.32, "de": 2.4, "eps": 2.39, "bvps": 9.8, "fcfps": 3.15, "dps": 0.79, "g": 0, "n_models": 6, "models": {"dcf": 41.24, "lynch": 14.63, "graham_number": 22.95, "graham_revised": 19.85, "ddm": 12.46, "epv": 26.54}, "rank": 2}, {"ticker": "OBRN", "company": "Osborne Agricultural Supply", "price": 41.8, "fair_value": 71.82, "upside": 0.7182, "pe": 7.0, "dy": 0.022, "profit_years": 4, "share_growth": -0.031, "f_score": 8, "rev": 0.06, "cash": 0.96, "de": 0.9, "eps": 5.97, "bvps": 30.2, "fcfps": 5.73, "dps": 0.92, "g": 0.06, "n_models": 6, "models": {"dcf": 117.71, "lynch": 48.97, "graham_number": 63.7, "graham_revised": 119.69, "ddm": 14.51, "epv": 66.35}, "rank": 3}, {"ticker": "CRDL", "company": "Cardinal Auto Parts Group", "price": 74.25, "fair_value": 126.5, "upside": 0.7037, "pe": 8.6, "dy": 0.0, "profit_years": 5, "share_growth": -0.048, "f_score": 8, "rev": 0.07, "cash": 1.03, "de": 0.5, "eps": 8.63, "bvps": 41.0, "fcfps": 8.89, "dps": 0, "g": 0.07, "n_models": 5, "models": {"dcf": 196.95, "lynch": 60.44, "graham_number": 89.24, "graham_revised": 189.94, "ddm": null, "epv": 95.93}, "rank": 4}, {"ticker": "WLDN", "company": "Walden Building Products", "price": 47.1, "fair_value": 79.2, "upside": 0.6814, "pe": 8.0, "dy": 0.02, "profit_years": 5, "share_growth": -0.009, "f_score": 7, "rev": 0.08, "cash": 0.94, "de": 0.6, "eps": 5.89, "bvps": 29.8, "fcfps": 5.53, "dps": 0.94, "g": 0.08, "n_models": 6, "models": {"dcf": 132.21, "lynch": 58.85, "graham_number": 62.83, "graham_revised": 141.04, "ddm": 14.82, "epv": 65.42}, "rank": 5}, {"ticker": "VNTR", "company": "Ventura Specialty Chemicals", "price": 56.7, "fair_value": 86.8, "upside": 0.5309, "pe": 7.2, "dy": 0.019, "profit_years": 5, "share_growth": -0.012, "f_score": 6, "rev": 0.05, "cash": 0.91, "de": 0.7, "eps": 7.88, "bvps": 38.9, "fcfps": 7.17, "dps": 1.08, "g": 0.05, "n_models": 6, "models": {"dcf": 136.44, "lynch": 54.38, "graham_number": 83.02, "graham_revised": 142.45, "ddm": 17.03, "epv": 87.5}, "rank": 6}, {"ticker": "KESL", "company": "Kestrel Home Furnishings", "price": 23.15, "fair_value": 34.34, "upside": 0.4833, "pe": 6.0, "dy": 0.0289, "profit_years": 5, "share_growth": 0.003, "f_score": 5, "rev": 0.02, "cash": 0.88, "de": 0.4, "eps": 3.86, "bvps": 14.1, "fcfps": 3.4, "dps": 0.67, "g": 0.02, "n_models": 6, "models": {"dcf": 51.57, "lynch": 18.88, "graham_number": 34.99, "graham_revised": 47.16, "ddm": 10.57, "epv": 42.87}, "rank": 7}, {"ticker": "SLTM", "company": "Saltmarsh Outdoor Equipment", "price": 22.3, "fair_value": 32.8, "upside": 0.471, "pe": 6.4, "dy": 0.0242, "profit_years": 4, "share_growth": 0.011, "f_score": 5, "rev": 0.03, "cash": 0.82, "de": 0.8, "eps": 3.48, "bvps": 15.2, "fcfps": 2.86, "dps": 0.54, "g": 0.03, "n_models": 6, "models": {"dcf": 46.78, "lynch": 18.89, "graham_number": 34.52, "graham_revised": 49.4, "ddm": 8.52, "epv": 38.72}, "rank": 8}, {"ticker": "QNCY", "company": "Quincy Water Technologies", "price": 52.4, "fair_value": 75.97, "upside": 0.4498, "pe": 9.4, "dy": 0.012, "profit_years": 5, "share_growth": -0.004, "f_score": 6, "rev": 0.09, "cash": 0.9, "de": 0.7, "eps": 5.57, "bvps": 22.7, "fcfps": 5.02, "dps": 0.63, "g": 0.09, "n_models": 6, "models": {"dcf": 129.28, "lynch": 56.87, "graham_number": 53.36, "graham_revised": 144.44, "ddm": 9.93, "epv": 61.94}, "rank": 9}, {"ticker": "TMRK", "company": "Tamarack Paper & Packaging", "price": 31.05, "fair_value": 44.49, "upside": 0.4328, "pe": 5.6, "dy": 0.0461, "profit_years": 5, "share_growth": 0.058, "f_score": 3, "rev": -0.01, "cash": 0.74, "de": 1.8, "eps": 5.54, "bvps": 26.5, "fcfps": 4.1, "dps": 1.43, "g": 0, "n_models": 6, "models": {"dcf": 53.66, "lynch": 25.54, "graham_number": 57.5, "graham_revised": 46.08, "ddm": 22.55, "epv": 61.61}, "rank": 10}, {"ticker": "MRDN", "company": "Meridian Freightways", "price": 88.4, "fair_value": 121.19, "upside": 0.3709, "pe": 8.6, "dy": 0.011, "profit_years": 5, "share_growth": -0.02, "f_score": 7, "rev": 0.06, "cash": 0.99, "de": 0.4, "eps": 10.28, "bvps": 52.0, "fcfps": 10.18, "dps": 0.97, "g": 0.06, "n_models": 6, "models": {"dcf": 208.96, "lynch": 72.95, "graham_number": 109.67, "graham_revised": 206.04, "ddm": 15.3, "epv": 114.21}, "rank": 11}, {"ticker": "ASHR", "company": "Ashford Staffing Solutions", "price": 19.75, "fair_value": 26.74, "upside": 0.3542, "pe": 5.2, "dy": 0.0309, "profit_years": 4, "share_growth": 0.042, "f_score": 2, "rev": -0.04, "cash": 0.69, "de": 1.1, "eps": 3.8, "bvps": 11.3, "fcfps": 2.62, "dps": 0.61, "g": 0, "n_models": 6, "models": {"dcf": 34.28, "lynch": 11.73, "graham_number": 31.08, "graham_revised": 31.57, "ddm": 9.62, "epv": 42.2}, "rank": 12}, {"ticker": "NRTH", "company": "Northgate Industrial Tools", "price": 64.9, "fair_value": 86.24, "upside": 0.3288, "pe": 8.4, "dy": 0.016, "profit_years": 5, "share_growth": -0.016, "f_score": 8, "rev": 0.05, "cash": 1.01, "de": 0.5, "eps": 7.73, "bvps": 33.1, "fcfps": 7.8, "dps": 1.04, "g": 0.05, "n_models": 6, "models": {"dcf": 148.57, "lynch": 51.01, "graham_number": 75.86, "graham_revised": 139.76, "ddm": 16.4, "epv": 85.85}, "rank": 13}, {"ticker": "BRKS", "company": "Brookside Medical Supply", "price": 28.6, "fair_value": 37.33, "upside": 0.3051, "pe": 6.8, "dy": 0.014, "profit_years": 5, "share_growth": 0.006, "f_score": 6, "rev": 0.03, "cash": 0.85, "de": 0.3, "eps": 4.21, "bvps": 12.4, "fcfps": 3.58, "dps": 0.4, "g": 0.03, "n_models": 6, "models": {"dcf": 58.53, "lynch": 18.5, "graham_number": 34.26, "graham_revised": 59.63, "ddm": 6.31, "epv": 46.73}, "rank": 14}, {"ticker": "GLNF", "company": "Glenfield Food Brands", "price": 36.2, "fair_value": 46.2, "upside": 0.2762, "pe": 7.0, "dy": 0.034, "profit_years": 5, "share_growth": 0.002, "f_score": 5, "rev": 0.01, "cash": 1.07, "de": 1.3, "eps": 5.17, "bvps": 18.6, "fcfps": 5.53, "dps": 1.23, "g": 0.01, "n_models": 6, "models": {"dcf": 77.98, "lynch": 22.74, "graham_number": 46.52, "graham_revised": 53.09, "ddm": 19.4, "epv": 57.46}, "rank": 15}]};
+const M = D.meta, ROWS = D.rows;
+const MINUS = "−";
+const money = v => v == null ? "—" : "$" + v.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (v, d = 0, sign = true) => {
+  if (v == null) return "—";
+  const s = (Math.abs(v) * 100).toFixed(d) + "%";
+  return v < 0 ? MINUS + s : (sign && v > 0 ? "+" + s : s);
+};
+const num = (v, d = 1) => v == null ? "—" : v.toFixed(d);
+const yld = v => v ? (v * 100).toFixed(1) + "%" : "—";
+const signal = (col, v) => col === "share_growth" ? (v < 0 ? "good" : v > 0.03 ? "bad" : "")
+  : col === "f_score" ? (v >= 7 ? "good" : v <= 3 ? "bad" : "") : "";
+const fmtDate = s => new Date(s + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
+const MODELS = [
+  {key: "dcf", label: "Two-stage DCF",
+   formula: "value = Σ FCF·(1+g)^t / (1+r)^t for t = 1…N, plus [FCF·(1+g)^N·(1+g_term) / (r − g_term)] / (1+r)^N",
+   idea: "A share is worth the cash the business will hand its owners, with cash further out worth less than cash now.",
+   misleads: "The terminal lump is most of the answer (about 57% of it for a 5% grower), so the value is largely a bet on the perpetuity."},
+  {key: "lynch", label: "Peter Lynch", formula: "value = EPS × (growth% + dividend yield%)",
+   idea: "A growth company is fairly priced at a P/E equal to its growth rate, and a dividend adds to that.",
+   misleads: "Growth is the whole answer, and here it comes from a five-year revenue trend rather than analyst forecasts."},
+  {key: "graham_number", label: "Graham number", formula: "value = √(22.5 × EPS × book value per share)",
+   idea: "Graham’s two defensive screens, at most 15× earnings and 1.5× book, folded into one ceiling.",
+   misleads: "A ceiling for a defensive buy, not an estimate of worth. It understates asset-light businesses."},
+  {key: "graham_revised", label: "Graham revised", formula: "value = EPS × (8.5 + 2g) × 4.4 / Y",
+   idea: "Graham’s 1962 table: 8.5× earnings at no growth, two more turns per point of growth, rescaled for bond yields.",
+   misleads: "Graham later disowned it as too crude, and it marks every company up as bond yields fall."},
+  {key: "ddm", label: "Dividend discount", formula: "value = D1 / (r − g) = dividend × (1 + g) / (r − g)",
+   idea: "Value only the cash actually paid out, as a perpetuity growing at g.",
+   misleads: "Values a real dividend grower as if it grew 2.5% forever, so it is usually the lowest of the six."},
+  {key: "epv", label: "Earnings power", formula: "value = EPS / r",
+   idea: "Growth is the least knowable input, so drop it and capitalise what the business earns today.",
+   misleads: "A single multiple: a pure restatement of the discount rate you chose."},
+];
+function arith(r, k) {
+  const g = (r.g * 100).toFixed(1), eps = r.eps.toFixed(2);
+  switch (k) {
+    case "dcf": return `${money(r.fcfps)} free cash a share, grown ${g}% a year for 10 years, then 2.5% forever, discounted at 9.0%`;
+    case "lynch": return `${eps} × (${g} + ${(r.dy * 100).toFixed(1)})`;
+    case "graham_number": return `√(22.5 × ${eps} × ${r.bvps.toFixed(2)})`;
+    case "graham_revised": return `${eps} × (8.5 + 2 × ${g}) × 4.4 / 4.5`;
+    case "ddm": return r.dps > 0 ? `${r.dps.toFixed(2)} × 1.025 / (0.09 − 0.025)` : "Pays no dividend, so this model gives no value";
+    case "epv": return `${eps} / 0.09`;
+  }
+}
+const EVIDENCE = {
+  gap: "Tested on this project’s own data back to 2012, a wider gap between fair value and price did not go with a better return over the following year, and the thirty widest gaps did no better than the average company they were chosen from. Usually the market knows why a stock is cheap.",
+  held: "In a test whose rules were fixed before its results were seen, two things did hold up: companies that are not issuing new shares, and companies with a high Piotroski F-score (nine yes-or-no checks of whether the business is getting financially stronger). A cheap company that is diluting its owners, or weakening, is the usual way a gap stays wide.",
+};
+const NOTICE = "Not investment advice. This is a screener’s output, for research and learning: the numbers come straight from SEC filings and simple valuation models, and can be wrong or out of date. Do your own research before buying or selling anything.";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function conceptTag(n, name) {
+  const a = document.createElement("a");
+  a.href = "index.html";
+  a.className = "concept-tag";
+  a.textContent = `Concept ${n} of 4: ${name}. Sample data, fictional companies.`;
+  a.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:50;font:500 12px/1.3 system-ui,sans-serif;"
+    + "background:#fff;color:#222;padding:7px 11px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);text-decoration:none;max-width:calc(100vw - 24px)";
+  document.body.appendChild(a);
+}
+
+const runhead = n => `<span>LONGTERMINVESTMENTS</span><span>UNDERVALUED TODAY</span><span>RUN ${M.generated.replace(" UTC", "Z")}</span><span>PAGE ${n} OF 3</span>`;
+[1, 2, 3].forEach(n => $("#runhead" + n).innerHTML = runhead(n));
+$("#rule1").textContent = $("#rule2").textContent = "=".repeat(200);
+$("#lede").textContent = `The ${ROWS.length} steady earners whose blended fair value sits furthest above their price. Prices at the close on ${fmtDate(M.asof)}; SEC filings through ${fmtDate(M.filings_through)}.`;
+
+const head = ["", "#", "Tick", "Company", "Price", "Fair value", "Upside", "P/E 5y", "Yield", "Prof yrs", "Shares 1y", "F", "Rev growth", "Cash conv", "D/E"];
+const right = new Set([1, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14]);
+const max = Math.max(...ROWS.map(r => r.upside));
+const mark = (col, v, text) => { const s = signal(col, v); return s === "good" ? text + "*" : text; };
+let html = `<div class="head" aria-hidden="true">${head.map((h, i) => `<span class="${right.has(i) ? "r" : ""}">${h}</span>`).join("")}</div>`;
+for (const r of ROWS) {
+  const bars = "#".repeat(Math.max(1, Math.round(r.upside / max * 10)));
+  const cells = [
+    `<span class="tog"></span>`, `<span class="r">${r.rank}</span>`, `<span class="tick">${r.ticker}</span>`,
+    `<span>${esc(r.company)}</span>`, `<span class="r">${money(r.price)}</span>`, `<span class="r">${money(r.fair_value)}</span>`,
+    `<span class="up">${pct(r.upside).padStart(5, " ")} <span class="bar">${bars}</span></span>`,
+    `<span class="r">${num(r.pe)}</span>`, `<span class="r">${yld(r.dy)}</span>`, `<span class="r">${r.profit_years}</span>`,
+    `<span class="r ${signal("share_growth", r.share_growth)}">${mark("share_growth", r.share_growth, pct(r.share_growth, 1))}</span>`,
+    `<span class="r ${signal("f_score", r.f_score)}">${mark("f_score", r.f_score, r.f_score)}</span>`,
+    `<span class="r">${pct(r.rev)}</span>`, `<span class="r">${pct(r.cash, 0, false)}</span>`, `<span class="r">${num(r.de)}</span>`,
+  ];
+  const work = MODELS.map(m => {
+    const v = r.models[m.key];
+    return `<div class="w ${v == null ? "silent" : ""}"><span class="lead">${m.label}</span><span class="r">${v == null ? "none" : money(v)}</span><span>${esc(arith(r, m.key))}</span></div>`;
+  }).join("");
+  html += `<details><summary class="line">${cells.join("")}</summary><div class="work">
+    <div class="w fv"><span class="lead">Fair value</span><span class="r">${money(r.fair_value)}</span><span>the mean of the ${r.n_models} models that gave a value</span></div>
+    ${work}
+    <div class="inputs">Inputs: EPS (5-year median) ${money(r.eps)}, book value a share ${money(r.bvps)}, free cash a share ${money(r.fcfps)}, dividend ${money(r.dps)}, growth ${(r.g * 100).toFixed(1)}% (5-year revenue trend), r 9.0% (the 10-year Treasury at 4.3% plus 4.7%), AAA yield 4.5%.</div>
+  </div></details>`;
+}
+$("#report").innerHTML = html;
+$("#tally").textContent = `${ROWS.length} lines printed. Ranked by upside, widest first.`;
+$("#ev-gap").textContent = EVIDENCE.gap;
+$("#ev-held").textContent = EVIDENCE.held;
+$("#score-lede").textContent = `Every night since ${fmtDate(M.record_since)}, each list is written down before the next day’s prices exist, then scored on what its holdings returned from the next close, dividends included. Averages over ${M.records} nightly records in ${M.months} months, at the 1-month horizon. That is far too little to tell skill from luck.`;
+$("#board").innerHTML = `<div class="b" style="color:var(--ink-2)"><span>List</span><span class="r">1-month return</span><span class="r">vs all companies</span></div>`
+  + `<div class="rule" aria-hidden="true">${"-".repeat(70)}</div>`
+  + M.scoreboard.map(s => `<div class="b ${s.this ? "this" : s.yard ? "yard" : ""}"><span>${esc(s.name)}${s.this ? " (this page)" : ""}</span><span class="r">${pct(s.ret, 1)}</span><span class="r ${s.vs < 0 ? "bad" : ""}">${s.vs == null ? "—" : pct(s.vs, 1)}</span></div>`).join("");
+$("#eqs").innerHTML = MODELS.map(m => `<div class="eq"><b>${m.label}</b><code>${esc(m.formula)}</code><span>${m.idea}</span> <span class="catch">Where it misleads: ${m.misleads}</span></div>`).join("");
+$("#notice").textContent = NOTICE;
+conceptTag(1, "Nightly run");
+</script>
+</body>
+</html>
