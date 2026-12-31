@@ -505,7 +505,7 @@ with quality_tab:
                     grown = check["revenue_cagr"]
                     st.markdown(
                         f"At **\\${check['price']:,.2f}**, the price is fair if free cash flow per share grows "
-                        f"**{check['implied_growth']:.1%} a year** for {a.dcf_years} years, then "
+                        f"**{check['implied_growth']:.1%} a year** from its five-year median for {a.dcf_years} years, then "
                         f"{a.terminal_growth:.1%} a year for good, at a {a.discount_rate:.1%} required return."
                         + (f" Revenue has grown {grown:.1%} a year." if pd.notna(grown) else "")
                     )

@@ -90,6 +90,18 @@ def test_a_debt_free_company_reads_as_that_rather_than_as_a_gap():
     assert not any("nterest" in c for c in quality.cautions(row))
 
 
+@pytest.mark.parametrize("extra", [
+    dict(total_debt_partial=True, interest_expense=np.nan),  # only the current half tagged, at 0
+    dict(operating_income_reported=np.nan, interest_expense=499.0),  # it pays interest
+])
+def test_zero_tagged_debt_is_not_always_no_debt(extra):
+    fund, px = _world([{**_row(1, fy, debt=0.0), **extra} for fy in range(2020, 2025)])
+    row = quality.quality_snapshot(fund, px, ASOF).loc[1]
+    table = quality.check_table(row, row, pd.DataFrame(), "Financial strength").set_index("metric")
+    assert table.loc["Interest coverage", "latest"] == "—"
+    assert "nterest coverage" in " ".join(quality.cautions(row))
+
+
 def test_the_new_measures_are_not_rankable():
     assert not {"op_margin", "net_debt_ebitda", "interest_coverage", "implied_growth"} & set(metrics.ALL_METRICS)
 
@@ -154,7 +166,7 @@ def test_trend_without_prices_or_enough_history():
 
 
 def test_cautions_explain_blanks_and_understatement():
-    base = dict(is_financial=False, ebit=1.0, dep_amort=1.0, total_debt=1.0, net_debt_ebitda=0.5,
+    base = dict(is_financial=False, ebit=1.0, dep_amort=1.0, total_debt=1.0, cash=0.5, net_debt_ebitda=0.5,
                 total_debt_partial=False, dividend_yield=0.02, shareholder_yield=0.03,
                 market_cap=100.0, dividends_paid=-2.0,
                 interest_expense=1.0, interest_coverage=1.0, interest_source="expense")
@@ -171,4 +183,5 @@ def test_cautions_explain_blanks_and_understatement():
     old = pd.Series({k: v for k, v in base.items() if k != "interest_expense"}, dtype=object)
     assert "build-fundamentals" in " ".join(quality.cautions(old))
     assert "too low" in says(total_debt_partial=True)
+    assert "too high" in says(cash=np.nan)
     assert "no usable operating income" in says(ebit=np.nan, net_debt_ebitda=np.nan)

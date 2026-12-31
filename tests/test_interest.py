@@ -97,3 +97,14 @@ def test_a_trailing_year_never_mixes_expense_with_cash_paid():
     raw = _raw([("q2022-1", "interest_paid", 1, 9.0), ("q2023-1", "interest_paid", 1, 12.0)])
     q = quarterly.build_quarterly(bs, is_, cf, idx, annual, raw_interest=raw).set_index("adsh")
     assert np.isnan(q.loc["q2023-1", "interest_expense"]) and q.loc["q2023-1", "interest_source"] == "missing"
+
+
+def test_a_trailing_year_is_never_less_than_its_own_year_to_date():
+    bs, is_, cf, idx, annual = _standardized()
+    # the 10-K recast the year's interest below what its own first quarter had shown
+    annual = annual.assign(interest_expensed=4.0, interest_paid=30.0, interest_expense=4.0, interest_source="expense")
+    raw = _raw([("q2022-1", "interest_expensed", 1, 7.9), ("q2023-1", "interest_expensed", 1, 4.6),
+                ("q2022-1", "interest_paid", 1, 8.0), ("q2023-1", "interest_paid", 1, 9.0)])
+    q = quarterly.build_quarterly(bs, is_, cf, idx, annual, raw_interest=raw).set_index("adsh")
+    assert q.loc["q2023-1", "interest_expense"] == pytest.approx(30 + 9 - 8)  # not 4 + 4.6 - 7.9
+    assert q.loc["q2023-1", "interest_source"] == "paid"

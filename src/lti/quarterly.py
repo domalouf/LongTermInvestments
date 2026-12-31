@@ -202,8 +202,15 @@ def build_quarterly(
         return quarters
     if raw_interest is not None:
         quarters = rawtags.add_interest(quarters, raw_interest, quarters["n"])
+    q = _ttm(quarters, annual)
+    # A trailing year can't cost less than the part of it already reported. When last
+    # year's 10-K shows less interest than its own 10-Q did (recast, or tagged
+    # differently), what's left is a sliver that would make coverage look superb.
+    for f in rawtags.INTEREST_FLOWS:
+        if f"fy_{f}" in q.columns and f"py_{f}" in q.columns:
+            q[f] = q[f].where(q[f"fy_{f}"] >= q[f"py_{f}"])
     # expense and cash paid are each summed on their own, so a year never mixes the two
-    q = rawtags.resolve_interest(_ttm(quarters, annual))
+    q = rawtags.resolve_interest(q)
 
     # counted as reported only where the last 10-K reported it too
     if "fy_operating_income_reported" in q.columns:

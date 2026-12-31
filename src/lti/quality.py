@@ -177,6 +177,21 @@ def fmt(value, kind: str) -> str:
     return f"{value:.1f}×" if kind == "multiple" else f"{value:.0f}"
 
 
+def _debt_free(row: pd.Series) -> bool:
+    """Whether a missing interest figure means there is nothing to pay interest on.
+
+    Zero debt alone doesn't: with ``total_debt_partial`` only one half of it was
+    tagged (Wolfspeed's current half, at 0), and a filing that shows interest owes
+    something, whatever its tags say.
+    """
+    partial = row.get("total_debt_partial")
+    return (
+        row.get("total_debt") == 0
+        and not (pd.notna(partial) and bool(partial))
+        and pd.isna(row.get("interest_expense"))
+    )
+
+
 def check_table(row: pd.Series, medians: pd.Series, trend: pd.DataFrame, group: str) -> pd.DataFrame:
     """One group's checks, ready to show: the latest value, the sector median, the
     annual values behind the trend line, and the range they covered."""
@@ -188,7 +203,7 @@ def check_table(row: pd.Series, medians: pd.Series, trend: pd.DataFrame, group: 
         if row["is_financial"] and not c.financials:
             past = []
         latest = fmt(row[c.key], c.fmt)
-        if c.key == "interest_coverage" and pd.isna(row[c.key]) and row.get("total_debt") == 0 and not row["is_financial"]:
+        if c.key == "interest_coverage" and pd.isna(row[c.key]) and _debt_free(row) and not row["is_financial"]:
             latest = "no debt"
         out.append(
             {
@@ -227,13 +242,15 @@ def cautions(row: pd.Series) -> list[str]:
     partial = row.get("total_debt_partial")
     if not fin and pd.notna(row["net_debt_ebitda"]) and pd.notna(partial) and bool(partial):
         out.append("Only part of the debt was tagged in the latest filing, so net debt / EBITDA is probably too low.")
+    if not fin and pd.notna(row["net_debt_ebitda"]) and row.get("total_debt") != 0 and pd.isna(row.get("cash")):
+        out.append("The latest filing's cash couldn't be identified, so net debt / EBITDA counts none and is probably too high.")
     if not fin and pd.notna(row.get("ebit")):
         if "interest_expense" not in row.index:
             out.append("Interest coverage needs a fundamentals table built since it was added: run `lti build-fundamentals`.")
-        elif pd.isna(row["interest_coverage"]) and row.get("total_debt") != 0:
-            out.append("The latest filing shows no interest expense of its own, so interest coverage is blank: that isn't a clean bill.")
+        elif pd.isna(row["interest_coverage"]) and not _debt_free(row):
+            out.append("The latest filing has no usable interest expense of its own, so interest coverage is blank: that isn't a clean bill.")
         elif pd.notna(row["interest_coverage"]) and row.get("interest_source") == "paid":
-            out.append("Interest coverage uses the cash interest paid, because the income statement doesn't show the expense.")
+            out.append("Interest coverage uses the cash interest paid, because the income statement gives no usable expense.")
     # The yield counts an untagged dividend as none, so hold the tag against the payments
     dy, mcap, tagged = row.get("dividend_yield"), row.get("market_cap"), row.get("dividends_paid")
     if pd.notna(dy) and dy > 0 and pd.notna(mcap) and mcap > 0 and pd.notna(row["shareholder_yield"]):
