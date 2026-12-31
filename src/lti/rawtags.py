@@ -397,6 +397,111 @@ def build_raw_is_tags(force: bool = False) -> pd.DataFrame:
     return _write_cache(df, out_path)
 
 
+# --- interest -----------------------------------------------------------------
+
+# What the debt costs, which the standardizers don't emit. In order of preference;
+# the 2024 taxonomy added InterestExpenseNonoperating beside plain InterestExpense.
+# Tags net of interest income (InterestIncomeExpenseNet and kin) are left out on
+# purpose: they understate the bill, so coverage built on them flatters.
+INTEREST_EXPENSE_TAGS = [
+    "InterestExpense",
+    "InterestExpenseNonoperating",
+    "InterestExpenseDebt",
+    "InterestAndDebtExpense",
+]
+# the cash-flow statement's supplemental line, for filers who fold the expense into "other"
+INTEREST_PAID_TAGS = ["InterestPaidNet", "InterestPaid"]
+INTEREST_FLOWS = {"interest_expensed": INTEREST_EXPENSE_TAGS, "interest_paid": INTEREST_PAID_TAGS}
+# how far a figure's date may sit from the filing's period and still be this period's
+INTEREST_DATE_TOLERANCE_DAYS = 25
+
+
+def _read_quarter_interest(qdir: Path) -> pd.DataFrame | None:
+    """One row per ``adsh``: ``interest_expensed_<n>`` and ``interest_paid_<n>`` over
+    the ``n`` quarters (4 for a 10-K's year, 1-3 for a 10-Q's year to date) ending
+    at the filing's own period.
+
+    The period check matters: a company that has repaid its debt may tag only last
+    year's interest, in the comparative column, and the latest figure in the filing
+    is then a year old.
+    """
+    import pyarrow.parquet as pq
+
+    num, sub = qdir / "num.txt.parquet", qdir / "sub.txt.parquet"
+    if not num.exists() or not sub.exists():
+        LOGGER.warning("rawtags: %s has no num.txt or sub.txt parquet; skipping", qdir.name)
+        return None
+    if pq.ParquetFile(num).metadata.num_rows == 0:  # the empty 2009q1 placeholder
+        return None
+
+    tags = [*INTEREST_EXPENSE_TAGS, *INTEREST_PAID_TAGS]
+    df = pd.read_parquet(
+        num,
+        columns=["adsh", "tag", "ddate", "qtrs", "uom", "segments", "coreg", "value"],
+        filters=[("tag", "in", tags), ("qtrs", "in", [1, 2, 3, 4]), ("uom", "==", "USD")],
+    )
+    df = df[df["segments"].isna() & df["coreg"].isna() & df["value"].notna()]
+    df = df.merge(pd.read_parquet(sub, columns=["adsh", "period"]).drop_duplicates("adsh"), on="adsh")
+
+    def dates(s: pd.Series) -> pd.Series:
+        digits = pd.to_numeric(s, errors="coerce").astype("Int64").astype("string")
+        return pd.to_datetime(digits, format="%Y%m%d", errors="coerce")
+
+    off = (dates(df["ddate"]) - dates(df["period"])).dt.days.abs()
+    df = df[off <= INTEREST_DATE_TOLERANCE_DAYS]
+    if df.empty:
+        return None
+
+    df = df.assign(value=df["value"].astype("float64").abs())  # an expense, however it was signed
+    wide = df.drop_duplicates(["adsh", "qtrs", "tag"], keep="last").pivot(
+        index="adsh", columns=["tag", "qtrs"], values="value"
+    )
+    out = pd.DataFrame(index=wide.index)
+    for name, options in INTEREST_FLOWS.items():
+        for n in (1, 2, 3, 4):
+            value = pd.Series(np.nan, index=wide.index, dtype="float64")
+            for tag in options:
+                if (tag, n) in wide.columns:
+                    value = value.fillna(wide[(tag, n)])
+            out[f"{name}_{n}"] = value
+    return out.reset_index()
+
+
+def build_raw_interest(force: bool = False) -> pd.DataFrame:
+    """Per-``adsh`` interest from raw ``num.txt`` (see :func:`_read_quarter_interest`)."""
+    out_path = config.get_paths().derived_dir / "raw_interest.parquet"
+    if not force and _cache_is_current(out_path):
+        return pd.read_parquet(out_path)
+    return _write_cache(_scan_quarters(_read_quarter_interest, "interest"), out_path)
+
+
+def add_interest(df: pd.DataFrame, raw: pd.DataFrame, quarters: "pd.Series | int" = 4) -> pd.DataFrame:
+    """Merge in ``interest_expensed`` and ``interest_paid`` over each row's own
+    number of ``quarters``: 4 for a 10-K, the year to date for a 10-Q."""
+    n = pd.Series(quarters, index=df.index)
+    matched = df[["adsh"]].merge(raw, on="adsh", how="left").set_index(df.index)
+    df = df.copy()
+    for name in INTEREST_FLOWS:
+        df[name] = np.nan
+        for q in (1, 2, 3, 4):
+            df[name] = df[name].mask(n == q, matched[f"{name}_{q}"])
+    return df
+
+
+def resolve_interest(df: pd.DataFrame) -> pd.DataFrame:
+    """``interest_expense``, and in ``interest_source`` where it came from.
+
+    ``expense`` is the income statement's figure; ``paid`` the cash paid in the
+    year, which differs by timing and capitalized interest; ``missing`` neither.
+    """
+    df = df.copy()
+    expensed = df["interest_expensed"].where(df["interest_expensed"] > 0)
+    paid = df["interest_paid"].where(df["interest_paid"] > 0)
+    df["interest_expense"] = expensed.fillna(paid)
+    df["interest_source"] = np.select([expensed.notna(), paid.notna()], ["expense", "paid"], default="missing")
+    return df
+
+
 # --- share counts -------------------------------------------------------------
 
 # The standardized income statement carries a weighted-average share count only

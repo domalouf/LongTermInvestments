@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from lti import prices as prices_mod, stock as stock_mod
+from lti import prices as prices_mod, quality, stock as stock_mod, valuation
 from lti.app import theme, widgets
 
 theme.header(
@@ -15,6 +15,11 @@ theme.header(
     "One company's price, annual fundamentals and fair-value estimates. This is the page "
     "to open before acting on anything the Undervalued screen turned up.",
 )
+
+
+@st.cache_data(show_spinner="Comparing with the sector…")
+def _quality_snapshot(asof: str) -> pd.DataFrame:
+    return quality.quality_snapshot(widgets.fundamentals(), prices_mod.load_price_data(), asof)
 
 
 fund = widgets.fundamentals()
@@ -77,9 +82,9 @@ if annual.empty and not psym:
     st.warning(f"No fundamentals and no price history for {symbol}.")
     st.stop()
 
-price_tab, income_tab, margin_tab, bs_tab, cf_tab, div_tab, val_tab, fv_tab, raw_tab = st.tabs(
+price_tab, income_tab, margin_tab, bs_tab, cf_tab, div_tab, val_tab, fv_tab, quality_tab, raw_tab = st.tabs(
     ["Price", "Income", "Margins & returns", "Balance sheet", "Cash flow",
-     "Dividends", "Valuation", "Fair value", "Raw data"]
+     "Dividends", "Valuation", "Fair value", "Quality check", "Raw data"]
 )
 
 with price_tab:
@@ -473,4 +478,62 @@ with raw_tab:
             annual.to_csv(index=False).encode(),
             file_name=f"{symbol}_annual_fundamentals.csv",
             mime="text/csv",
+        )
+
+# Last, though it isn't the last tab: the sector medians take a pass over every
+# company the first time, and the other tabs shouldn't wait for it.
+with quality_tab:
+    asof = px.close.index.max() if len(px.close) else pd.Timestamp.today().normalize()
+    peers = _quality_snapshot(str(pd.Timestamp(asof).date()))
+    if peers.empty or cik not in peers.index:
+        st.info(
+            "No quality check for this company: it needs positive revenue and a filing from the "
+            "last year and a half."
+        )
+    else:
+        check = peers.loc[cik]
+        medians, n_peers = quality.peer_medians(peers, cik)
+        trend = quality.annual_trend(annual, px, psym)
+        for text in quality.cautions(check):
+            st.warning(text)
+
+        for group in quality.GROUPS:
+            st.subheader(group)
+            if group == "What the price assumes" and not check["is_financial"]:
+                a = valuation.market_assumptions(asof, px.rates)
+                if pd.notna(check["implied_growth"]):
+                    grown = check["revenue_cagr"]
+                    st.markdown(
+                        f"At **\\${check['price']:,.2f}**, the price is fair if free cash flow per share grows "
+                        f"**{check['implied_growth']:.1%} a year** for {a.dcf_years} years, then "
+                        f"{a.terminal_growth:.1%} a year for good, at a {a.discount_rate:.1%} required return."
+                        + (f" Revenue has grown {grown:.1%} a year." if pd.notna(grown) else "")
+                    )
+                else:
+                    st.caption(
+                        "No implied growth: it needs a current price and a positive five-year median free "
+                        "cash flow, and an answer between −50% and +100% a year."
+                    )
+            st.dataframe(
+                quality.check_table(check, medians, trend, group),
+                hide_index=True, width="stretch",
+                column_config={
+                    "metric": st.column_config.TextColumn("Metric", width=215),
+                    "latest": st.column_config.TextColumn("Latest", width=75),
+                    "sector_median": st.column_config.TextColumn("Sector median", width=105),
+                    "trend": st.column_config.LineChartColumn("5-year trend", width=100),
+                    "range": st.column_config.TextColumn("5-year range", width=135),
+                    "question": st.column_config.TextColumn("What it asks", width=400),
+                },
+            )
+
+        sector_text = (
+            f"Sector: {check['industry']}, {n_peers:,} worth $500M or more (a median needs {quality.MIN_PEERS})."
+            if n_peers else "No SIC code on file, so there's no sector to compare with."
+        )
+        theme.note(
+            f"{sector_text} <b>Latest</b> is the newest filing, 10-K or 10-Q; the F-score, share count "
+            "and five-year figures use 10-Ks. <b>Trend</b> is one point per fiscal year, each line on its "
+            "own scale. A list of reasons to rule a company out, not a score: a screen ranked on "
+            "several of these signals has trailed its own universe."
         )

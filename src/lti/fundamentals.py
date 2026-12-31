@@ -276,6 +276,9 @@ def build_fundamentals(smoke: bool = False, quarters: list[str] | None = None) -
     # EBIT as the filer tagged it, rather than as the standardizer derived it
     merged = merged.merge(rawtags.build_raw_is_tags(), on="adsh", how="left")
 
+    # what the debt costs, for interest coverage
+    merged = rawtags.resolve_interest(rawtags.add_interest(merged, rawtags.build_raw_interest()))
+
     # share counts: many filers footnote the weighted average, which the data
     # sets don't carry, so fill from the balance sheet and cross-check every
     # source — before the prior-year lag, so eps_prev inherits the checks
@@ -340,6 +343,7 @@ def build_quarterly_table(smoke: bool = False, quarters: list[str] | None = None
         sic_map=rawtags.build_sic_map(),
         raw_bs=rawtags.build_raw_bs_tags(),
         raw_shares=rawtags.build_raw_share_tags(),
+        raw_interest=rawtags.build_raw_interest(),
     )
     out_path = paths.quarterly_parquet
     rows.to_parquet(out_path, index=False)
