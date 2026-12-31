@@ -383,17 +383,50 @@ def two_stage_dcf(fcf_per_share: pd.Series, growth: pd.Series, a: ValuationAssum
     NaN where FCF per share is not positive: there is no cash to discount, and
     projecting a burn forward would only produce a confident negative.
     """
-    r, gt, n = a.discount_rate, a.terminal_growth, a.dcf_years
     g1 = growth.fillna(0.0).clip(0, a.growth_cap)
+    return _dcf_present_value(fcf_per_share, g1, a).where(fcf_per_share > 0)
 
+
+def _dcf_present_value(fcf_per_share: pd.Series, g1: pd.Series, a: ValuationAssumptions) -> pd.Series:
+    """:func:`two_stage_dcf`'s arithmetic at exactly the growth given, unclipped."""
+    r, gt, n = a.discount_rate, a.terminal_growth, a.dcf_years
     pv = pd.Series(0.0, index=fcf_per_share.index)
     cf = fcf_per_share.astype("float64").copy()
     for t in range(1, n + 1):
         cf = cf * (1 + g1)
         pv = pv + cf / (1 + r) ** t
     terminal = cf * (1 + gt) / (r - gt)
-    pv = pv + terminal / (1 + r) ** n
-    return pv.where(fcf_per_share > 0)
+    return pv + terminal / (1 + r) ** n
+
+
+# Where implied_growth looks; a price that needs a rate outside it gets NaN.
+IMPLIED_GROWTH_RANGE = (-0.5, 1.0)
+
+
+def implied_growth(price: pd.Series, fcf_per_share: pd.Series, a: ValuationAssumptions) -> pd.Series:
+    """The DCF run backwards: the first-stage growth at which it equals ``price``.
+
+    Not a forecast but the bar the price sets, to hold against what the company
+    has managed. Unlike the forward model's, this growth isn't clipped: a price
+    that needs 25% a year, or allows for shrinking, should say so. The second
+    stage still grows at ``terminal_growth``. NaN where free cash flow per share
+    or the price isn't positive, or the answer is outside
+    :data:`IMPLIED_GROWTH_RANGE`.
+    """
+    fcf = fcf_per_share.astype("float64")
+    target = price.reindex(fcf.index).astype("float64")
+    low = pd.Series(IMPLIED_GROWTH_RANGE[0], index=fcf.index)
+    high = pd.Series(IMPLIED_GROWTH_RANGE[1], index=fcf.index)
+    ok = (
+        (fcf > 0) & (target > 0)
+        & (_dcf_present_value(fcf, low, a) <= target)
+        & (_dcf_present_value(fcf, high, a) >= target)
+    )
+    for _ in range(50):  # the value rises with growth, so halve the gap
+        mid = (low + high) / 2
+        under = _dcf_present_value(fcf, mid, a) < target
+        low, high = low.mask(under, mid), high.where(under, mid)
+    return ((low + high) / 2).where(ok)
 
 
 def ddm_value(dps: pd.Series, growth: pd.Series, a: ValuationAssumptions) -> pd.Series:

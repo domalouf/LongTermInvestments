@@ -73,7 +73,7 @@ CF_FLOWS = {
     "ProceedsFromIssuanceOfDebt": "debt_issued",
     "RepaymentsOfDebt": "debt_repaid",
 }
-FLOWS = [*IS_FLOWS.values(), *CF_FLOWS.values()]
+FLOWS = [*IS_FLOWS.values(), *CF_FLOWS.values(), *rawtags.INTEREST_FLOWS]
 # what a row must have to stand in for the 10-K
 REQUIRED = ["revenues", "net_income", "cfo", "equity"]
 # how far a period end may sit from where the quarter count puts it
@@ -186,6 +186,7 @@ def build_quarterly(
     sic_map: pd.DataFrame | None = None,
     raw_bs: pd.DataFrame | None = None,
     raw_shares: pd.DataFrame | None = None,
+    raw_interest: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """TTM rows for every 10-Q the arithmetic holds for; see the module docstring.
 
@@ -199,7 +200,17 @@ def build_quarterly(
     quarters = _quarter_frame(bs_raw, is_raw, cf_raw, idx)
     if quarters.empty:
         return quarters
+    if raw_interest is not None:
+        quarters = rawtags.add_interest(quarters, raw_interest, quarters["n"])
     q = _ttm(quarters, annual)
+    # A trailing year can't cost less than the part of it already reported. When last
+    # year's 10-K shows less interest than its own 10-Q did (recast, or tagged
+    # differently), what's left is a sliver that would make coverage look superb.
+    for f in rawtags.INTEREST_FLOWS:
+        if f"fy_{f}" in q.columns and f"py_{f}" in q.columns:
+            q[f] = q[f].where(q[f"fy_{f}"] >= q[f"py_{f}"])
+    # expense and cash paid are each summed on their own, so a year never mixes the two
+    q = rawtags.resolve_interest(q)
 
     # counted as reported only where the last 10-K reported it too
     if "fy_operating_income_reported" in q.columns:

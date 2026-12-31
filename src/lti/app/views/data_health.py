@@ -113,6 +113,7 @@ try:
     fields = [
         ("operating_income_reported", "EBIT (as tagged by the filer)"),
         ("total_debt", "Interest-bearing debt"),
+        ("interest_expense", "Interest expense"),
         ("ppe_net", "Net PP&E"),
         ("shares_outstanding", "Shares outstanding"),
         ("eps", "EPS"),

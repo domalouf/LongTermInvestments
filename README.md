@@ -590,6 +590,12 @@ PP&E, interest-bearing debt, as-reported operating income and share counts from 
   of revenue for filers with an unusual income statement. Where the filer did tag it the
   standardizer agrees to within 1% on 99.5% of rows, so preferring the raw tag costs
   nothing and removes the artefacts that would otherwise sort straight to the top.
+- **Interest expense** (for the Stock page's interest coverage) comes from the income
+  statement's own tags, else the cash interest paid on the cash-flow statement;
+  `interest_source` says which (`expense`, `paid` or `missing`). Figures net of interest
+  income are not used: they understate the bill. A table built before this existed needs one
+  `lti build-fundamentals`, which scans the raw files again (no pipeline rerun); *Data health*
+  then shows how many filings have a figure.
 
 ### 🧪 Backtest — simulate a strategy vs SPY and vs its own universe
 Sidebar builds the strategy (**Rank by**, **Top N**, **Start/End**, **Rebalance month** —
@@ -729,17 +735,27 @@ records all four daily from that date.
 Sidebar: **Ticker** (matches the primary symbol *and* the full `tickers_all` list, so
 `JPM` resolves), **Log price axis**, **Mark 10-K filing dates**, **Split-adjust EPS /
 book value**.
-Body: eight tabs — **Price** (adjusted close with filing-date markers), **Income**
+Body: ten tabs — **Price** (adjusted close with filing-date markers), **Income**
 (revenue → net income bars + EPS), **Margins & returns** (gross / net / FCF margin, ROE),
 **Balance sheet** (assets / liabilities / equity + debt-to-equity), **Cash flow**
-(CFO / capex / stock comp / FCF), **Valuation** (trailing P/E and P/B time series with a median line),
+(CFO / capex / stock comp / FCF), **Dividends** (payments, yield and growth), **Valuation** (trailing P/E and P/B time series with a median line),
 **Fair value** (intrinsic-value models, below, on normalized or latest-year earnings, with
 a per-company 5-year CAGR growth input and adjustable discount rate (today's Treasury plus a
 premium, with rates cached) / terminal growth /
-DCF window), and **Raw data** (the annual table + CSV). The Valuation and Fair-value tabs carry each 10-K's EPS and book
+DCF window), **Quality check** (below), and **Raw data** (the annual table + CSV). The Valuation and Fair-value tabs carry each 10-K's EPS and book
 value forward from its filing date, restate them onto today's share count using the
 cached split history, and price them off the split-adjusted close — without that,
 ratios across a split are wrong.
+
+**Quality check** (`lti.quality`) is a checklist for ruling a company out, in four groups:
+*business quality* (ROIC, its five-year median, operating margin), *financial strength* (net
+debt / EBITDA, interest coverage, F-score), *cash and dilution* (cash conversion, share count, shareholder
+yield) and *what the price assumes* (the growth a reverse DCF says today's price needs,
+beside the revenue growth so far, and the latest EPS against its norm). Each has the latest
+value, the median of its Fama-French industry ($500M+ companies) and a five-year trend.
+Operating margin, net debt / EBITDA, interest coverage and implied growth are deliberately not in the ranking
+menus. Banks, insurers, REITs and BDCs get blanks where a measure doesn't describe them, and
+a warning says when debt is untagged or the shareholder yield misses dividends really paid.
 
 ### 🎯 Undervalued today — the widest value-vs-price gaps among steady earners
 **The landing page.** Runs every intrinsic-value model on each company's **normalized**
@@ -1017,6 +1033,7 @@ src/lti/
   history.py       five years of filings, point in time: normalized EPS/FCF, consistency, growth
   valuation.py     intrinsic-value models (DCF, Lynch, Graham, DDM, EPV) + rank_undervalued
                    MODEL_DOCS explains each equation; explain() prints it with a company's numbers
+  quality.py       the Stock page's quality check: net debt / EBITDA, interest coverage, implied growth, sector medians
   report.py        render the undervalued list to static index.html / record.html / .json / .csv
   pit.py           point-in-time snapshots: split-correct, operating companies, priced
   ranking.py       ScreenSpec + composite percentile-rank selection
