@@ -636,6 +636,9 @@ def cmd_undervalued(args: argparse.Namespace) -> None:
         # the published page keeps score: how this list and the other tracked ones have done
         # since each was recorded. A problem there mustn't hold the list back.
         board = labels = notes = since = dates = None
+        # run at night, `asof` is a day that hasn't traded: the page names the close it used
+        closes = px.close.index[px.close.index <= pd.Timestamp(asof)]
+        price_date = str(closes.max().date()) if len(closes) else None
         try:
             from lti import track
 
@@ -652,7 +655,7 @@ def cmd_undervalued(args: argparse.Namespace) -> None:
         written = report.write_artifacts(
             ranked, args.out, asof=asof, params=params, assumptions=assumptions, filings_through=through,
             scoreboard=board, strategy_labels=labels, strategy_notes=notes, record_since=since,
-            record_dates=dates,
+            record_dates=dates, price_date=price_date,
         )
         for p in written:
             print("wrote", p)

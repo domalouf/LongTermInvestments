@@ -798,8 +798,9 @@ universe and SPY at each horizon that has come due, with how many months of reco
 **`record.html`** keeps that score on a page of its own: a light for every night a record
 was written, on a board of the three years it takes to be worth believing, then each tracked
 list's return at 1, 3, 6 and 12 months as it comes due, and what each list is. Both pages are
-script-free and fetch nothing: their fonts (Public Sans; Big Shoulders Display and Atkinson
-Hyperlegible Next, all SIL OFL) are inlined from `src/lti/assets/fonts/`. The design
+script-free and fetch nothing from elsewhere: their fonts (Public Sans; Big Shoulders Display
+and Atkinson Hyperlegible Next, all SIL OFL) are copied from `src/lti/assets/fonts/` into
+`fonts/` beside them, since the site's Content-Security-Policy refuses inlined ones. The design
 concepts they came from are in `design/homepage-concepts/`.
 
 ### 💼 Portfolio — your own account, against the same money in SPY

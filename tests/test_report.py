@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 
 import numpy as np
 import pandas as pd
@@ -150,7 +151,18 @@ def test_the_header_says_how_to_read_the_marks_before_the_list(ranked):
     assert 'class="legend"' in above and "Price" in above and "Fair value, the mean of the models" in above
 
 
-def test_fonts_are_inlined_not_fetched(ranked):
+def test_published_pages_load_fonts_from_beside_them(tmp_path, ranked):
+    """The site's Content-Security-Policy allows fonts from itself, not data: URIs."""
+    report.write_artifacts(ranked, tmp_path, asof="2026-09-05")
+    for page in ("index.html", "record.html"):
+        doc = (tmp_path / page).read_text()
+        urls = re.findall(r"url\(([^)]*)\)", doc)
+        assert urls and "data:" not in doc
+        assert all((tmp_path / u).is_file() for u in urls)
+    assert (tmp_path / "fonts" / "OFL.txt").is_file()  # the licence travels with the fonts
+
+
+def test_a_page_on_its_own_carries_its_fonts(ranked):
     doc = report.render_html(ranked, asof="2026-09-05")
     assert '@font-face { font-family: "Public Sans"' in doc
     assert "url(data:font/woff2;base64," in doc
@@ -212,10 +224,19 @@ def test_the_page_says_how_old_the_filings_are(tmp_path, ranked):
     report.write_artifacts(ranked, tmp_path, asof="2026-11-13", filings_through="2026-09-30")
     assert json.loads((tmp_path / "undervalued.json").read_text())["filings_through"] == "2026-09-30"
     page = (tmp_path / "index.html").read_text()
-    assert 'Prices at the close on <strong><time datetime="2026-11-13">13 Nov 2026</time></strong>' in page
+    assert 'Prices as of <strong><time datetime="2026-11-13">13 Nov 2026</time></strong>' in page
     assert 'SEC filings through <strong><time datetime="2026-09-30">30 Sep 2026</time></strong>' in page
     assert "SEC filings through 2026-09-30" in page  # and again, plainly, in the footer
     assert "SEC filings through" not in report.render_html(ranked, asof="2026-11-13")
+
+
+def test_a_night_run_names_the_close_it_priced_at(tmp_path, ranked):
+    """Run at 1am on the 16th, the list is priced at Friday the 13th's close, not the 16th's."""
+    report.write_artifacts(ranked, tmp_path, asof="2026-11-16", price_date="2026-11-13", record_dates=["2026-11-13"])
+    page = (tmp_path / "index.html").read_text()
+    assert 'Prices at the close on <strong><time datetime="2026-11-13">13 Nov 2026</time></strong>' in page
+    assert "Prices as of 2026-11-13" in page
+    assert '<i class="x"></i>' not in (tmp_path / "record.html").read_text()  # nothing missed since the 13th
 
 
 def test_the_signals_that_held_up_sit_beside_the_ranking_that_did_not(ranked):
@@ -251,6 +272,8 @@ def test_the_scoreboard_shows_every_list_against_the_universe_and_spy(ranked):
     this = this[:this.index("</tr>")]
     assert this.startswith('<tr class="this"><td>Undervalued list (top 30), this page</td><td>+1.2%</td><td class="neg">')
     assert this.endswith("-0.8%</td>") and 'class="dv"' in this  # with a bar left of zero
+    twenty = report.render_html(ranked, asof="2026-11-13", params={"top_n": 20}, scoreboard=_board(), strategy_labels=labels)
+    assert "Undervalued list (top 30), this page shows the top 20</td>" in twenty  # the record holds 30, the page 20
     assert '<td>No heavy diluters</td><td>+2.2%</td><td class="pos">' in board and "+0.2%</td>" in board
     assert "<td>S&amp;P 500 (SPY)</td><td>+2.5%</td>" in board  # the universe's return less its gap to SPY
     assert board.index("Undervalued list") < board.index("No heavy diluters") < board.index("Universe (all)")
@@ -314,10 +337,29 @@ def test_the_record_page_lights_a_bulb_per_record_and_a_plate_per_horizon():
     # plates: the 1-month results that are due, the longer horizons saying when they will be
     assert '<span class="pl">+1.2%</span><small>vs all -0.8%</small>' in doc
     assert "the yardstick" in doc and "S&amp;P 500 (SPY)" in doc
-    assert 'first due <time datetime="2027-09-18">' in doc  # the 12-month column
+    assert 'first due <time datetime="2027-09-21">' in doc  # 12 months from the next close, Monday the 21st
     assert "The universe without its top tenth by share issuance." in doc
     assert 'href="./"' in doc  # back to tonight's list
     assert '@font-face { font-family: "Big Shoulders Display"' in doc
+
+
+def test_the_board_has_a_light_for_every_record_past_three_years():
+    dates = [str(d.date()) for d in pd.bdate_range("2026-09-18", "2029-09-14")]  # under 3 years, over 36 months
+    doc = report.render_record_html(None, record_dates=dates)
+    assert doc.count('<i class="on"') == len(dates)
+
+
+def test_a_list_that_joined_late_says_how_few_nights_it_averages():
+    late = _board().query("strategy == 'no_diluters'").assign(strategy="late", records=10)
+    board = pd.concat([_board(), late])
+    labels = {"late": "Late list", "no_diluters": "No heavy diluters", "universe": "Universe (all)"}
+    page, record = report.render_scoreboard_html(board, labels=labels), report.render_record_html(board, labels=labels)
+    assert page.count("10 of 20 nights at 1-month") == 1 and record.count("10 of 20 nights") == 1
+
+
+def test_an_infinite_model_value_has_no_tick_and_does_not_break_the_scale(ranked):
+    doc = report.render_html(ranked.assign(epv_value=[np.inf, 11.0]), asof="2026-09-05")
+    assert doc.count('class="tk"') == 1
 
 
 def test_an_empty_record_says_it_starts_tonight():

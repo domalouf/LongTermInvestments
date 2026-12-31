@@ -2,7 +2,7 @@
 
 The Streamlit page ``app/views/undervalued.py`` is the interactive view; this
 module is its headless twin. ``lti undervalued --out DIR`` calls
-:func:`write_artifacts` to drop a self-contained ``index.html`` plus ``.json`` /
+:func:`write_artifacts` to drop a static ``index.html`` plus ``.json`` /
 ``.csv`` siblings — the daily public snapshot served from domalouf.com — and
 ``record.html``, the forward track record kept like a scoreboard.
 
@@ -16,7 +16,8 @@ carries the six equations as well — rendered from :data:`lti.valuation.MODEL_D
 so the published explanation and the code that does the arithmetic can't drift
 apart. Each row opens in place to show how that name's fair value was decided: a
 ``<details>`` whose summary is the row itself, so the page stays script-free.
-Fonts are inlined from ``assets/fonts`` (SIL OFL), so nothing is fetched.
+Fonts come from ``assets/fonts`` (SIL OFL): published beside the pages, so nothing is
+fetched from anywhere else.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import functools
 import html
 import json
 import math
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -164,17 +166,21 @@ _FONT_DIR = Path(__file__).parent / "assets" / "fonts"
 
 
 @functools.lru_cache(maxsize=None)
-def _font_face(family: str, filename: str, weight: str = "100 900") -> str:
-    """An ``@font-face`` rule with the font inlined as a data URI, so a page
-    keeps its type without fetching anything. Empty if the file is missing:
-    the page then falls back to the system stack it names after the family."""
+def _font_face(family: str, filename: str, weight: str = "100 900", href: str | None = None) -> str:
+    """An ``@font-face`` rule. By default the font is inlined as a data URI, so a
+    page printed on its own keeps its type; with ``href`` it is loaded from that
+    directory beside the page instead, which is what gets published — the site's
+    Content-Security-Policy allows fonts from the site itself but not ``data:``.
+    Empty if the file is missing: the page then falls back to the system stack
+    it names after the family."""
     try:
-        data = base64.b64encode((_FONT_DIR / filename).read_bytes()).decode("ascii")
+        data = (_FONT_DIR / filename).read_bytes()
     except OSError:
         return ""
+    src = f"{href}/{filename}" if href else f"data:font/woff2;base64,{base64.b64encode(data).decode('ascii')}"
     return (
         f'@font-face {{ font-family: "{family}"; font-style: normal; font-weight: {weight}; font-display: swap; '
-        f'src: url(data:font/woff2;base64,{data}) format("woff2"); }}'
+        f'src: url({src}) format("woff2"); }}'
     )
 
 
@@ -347,6 +353,7 @@ table.board th { font-weight: 400; color: var(--slate); font-size: 13px; text-al
 table.board th:first-child, table.board td:first-child { text-align: left; padding-left: 0; }
 table.board td { padding: 10px 12px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
 table.board td:first-child { white-space: normal; }
+table.board td small { display: block; font-size: 12.5px; color: var(--slate); }
 table.board tr.this td { font-weight: 700; }
 table.board tr.yard td { color: var(--slate); }
 table.board .pos { color: var(--good); } table.board .neg { color: var(--bad); }
@@ -395,7 +402,7 @@ footer strong { color: var(--ink); }
 def _log_axis(values) -> tuple[float, float, list[float]]:
     """A log-scale domain a little wider than every positive value, and the 1-2-5
     ticks that fall inside it (none so close to an end that its label would hang off)."""
-    pos = [float(v) for v in values if not _isnan(v) and float(v) > 0]
+    pos = [float(v) for v in values if _on_scale(v)]
     if not pos:
         return 1.0, 100.0, [1.0, 10.0, 100.0]
     lo, hi = min(pos) / 1.15, max(pos) * 1.15
@@ -406,6 +413,11 @@ def _log_axis(values) -> tuple[float, float, list[float]]:
     if len(ticks) > 8:  # wide ranges: label the decades only
         ticks = [t for t in ticks if math.log10(t).is_integer()]
     return lo, hi, ticks
+
+
+def _on_scale(val) -> bool:
+    """Whether a value has a place on the log scale: a finite number above zero."""
+    return not _isnan(val) and math.isfinite(float(val)) and float(val) > 0
 
 
 def _tick_label(t: float) -> str:
@@ -550,6 +562,14 @@ def _pct_cell(val, *, signed: bool = True, colour: bool = False, bar: float = 0.
     return f"<td{cls}>{lead}{val:+.1%}</td>" if signed else f"<td{cls}>{lead}{val:.1%}</td>"
 
 
+def _fewer(r, yard) -> str:
+    """"10 of 51 nights" where a list joined the record later than the yardstick: its
+    return is then an average over other dates than the rows around it."""
+    if yard is None or not r.records < yard.records:
+        return ""
+    return f"{int(r.records)} of {int(yard.records)} nights"
+
+
 def _board_lede(top, longest: int, since: str | None) -> str:
     started = f" since {_date(since)}" if since else ""
     months = int(top.months) if top is not None else 0
@@ -575,6 +595,7 @@ def render_scoreboard_html(
     this: str = "undervalued_list",
     yardstick: str = "universe",
     record_page: str | None = None,
+    shown: int | None = None,
 ) -> str:
     """How every tracked list has done since it was written down, the published one among them.
 
@@ -583,6 +604,7 @@ def render_scoreboard_html(
     here was known when the list was made. An empty or missing scoreboard still
     renders the section — saying that nothing has come due yet is the honest state
     of a young record. ``record_page`` links to the full record (:func:`render_record_html`).
+    ``shown`` is how many names the page lists: the record holds its own fixed number.
     """
     labels = labels or {}
     head = '<section class="score" id="scoreboard">\n  <h2>Scoreboard</h2>\n'
@@ -613,7 +635,11 @@ def render_scoreboard_html(
             else:
                 cells += _pct_cell(r.ret) + _pct_cell(r.vs_universe, colour=True, bar=scale)
         cls = ' class="this"' if s == this else ' class="yard"' if s == yardstick else ""
-        name = html.escape(labels.get(s, s)) + (", this page" if s == this else "")
+        name = html.escape(labels.get(s, s)) + ((f", this page shows the top {shown}" if shown else ", this page") if s == this else "")
+        late = [f"{few} at {h}-month" for h in horizons
+                if (r := by.get((s, h))) is not None and (few := _fewer(r, by.get((yardstick, h))))]
+        if late:
+            name += f'<small>on record for {", ".join(late)}</small>'
         rows.append(f"<tr{cls}><td>{name}</td>{cells}</tr>")
     spy = ""
     for h in horizons:
@@ -696,7 +722,7 @@ def _list_html(ranked: pd.DataFrame, view: pd.DataFrame, assumptions: ValuationA
             marks += f'<i class="band" style="left:{a:.2f}%;width:{b - a:.2f}%"></i>'
         for m in model_cols:
             v = src[m]
-            if not _isnan(v) and float(v) > 0:
+            if _on_scale(v):
                 marks += f'<i class="tk" style="left:{x(v):.2f}%"></i>'
         if not _isnan(price) and price > 0:
             marks += f'<i class="dot" style="left:{x(price):.2f}%"></i>'
@@ -749,8 +775,11 @@ def render_html(
     strategy_labels: dict[str, str] | None = None,
     record_since: str | None = None,
     record_page: str | None = None,
+    price_date: str | None = None,
+    fonts: str | None = None,
 ) -> str:
-    """A self-contained HTML page: no scripts, no external resources (its fonts are inlined).
+    """The list's HTML page: no scripts, no external resources. Its fonts are
+    inlined, or loaded from the directory ``fonts`` beside it (:func:`_font_face`).
 
     The list draws each name as a line from price to fair value on a shared log
     scale, every model the blend averaged a tick on it, with the share count and
@@ -762,6 +791,8 @@ def render_html(
     ``record_since`` the first record's date and ``record_page`` a link to the
     full record. ``filings_through`` — the latest filing date in the fundamentals —
     goes beside the price date: prices are a day old, the filings can be months old.
+    ``price_date`` is the last close the list was priced at, which is before ``asof``
+    on a night run (the new day hasn't traded yet), a weekend or a holiday.
     ``assumptions`` are the ones ``ranked`` was valued at, for the breakdowns;
     without them, the defaults at ``params``' discount rate.
     """
@@ -779,17 +810,21 @@ def render_html(
             assumptions = ValuationAssumptions(**known)
         body = _list_html(ranked, view, assumptions, params.get("treasury_10y"))
 
-    when = f"Prices at the close on <strong>{_date(asof)}</strong>."
+    if price_date:
+        when = f"Prices at the close on <strong>{_date(price_date)}</strong>."
+    else:
+        when = f"Prices as of <strong>{_date(asof)}</strong>."
     if filings_through:
         when += f" SEC filings through <strong>{_date(filings_through)}</strong>."
-    meta_line = f"Prices as of {asof_disp}"
+    meta_line = f"Prices as of {html.escape(str(price_date or asof))}"
     if filings_through:
         meta_line += f"; SEC filings through {html.escape(str(filings_through))}"
     meta_line += f"; generated {gen_disp}"
     summary = _params_summary(params)
     if summary:
         meta_line += f"; {summary}"
-    board = render_scoreboard_html(scoreboard, labels=strategy_labels, since=record_since, record_page=record_page)
+    board = render_scoreboard_html(scoreboard, labels=strategy_labels, since=record_since, record_page=record_page,
+                                   shown=params.get("top_n"))
 
     return f"""<!doctype html>
 <html lang="en">
@@ -798,7 +833,7 @@ def render_html(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="index, follow">
 <title>Undervalued today &mdash; {asof_disp}</title>
-<style>{_font_face("Public Sans", "public-sans.woff2")}
+<style>{_font_face("Public Sans", "public-sans.woff2", href=fonts)}
 {_INDEX_CSS}</style>
 </head>
 <body>
@@ -936,7 +971,8 @@ def _verdict(years: float) -> str:
 
 def _record_board(since: pd.Timestamp, record_days: set, last: pd.Timestamp) -> tuple[str, int]:
     """Three years (or more, once the record is longer) of mini-calendars, a light per day."""
-    years = max(3, math.ceil(((last - since).days + 1) / 365.25))
+    # whole calendar months from the first record's: a record starting mid-month ends mid-month too
+    years = max(3, ((last.year - since.year) * 12 + last.month - since.month) // 12 + 1)
     n_lit = len(record_days)
     step = min(11.0, 1200.0 / max(n_lit, 1))  # the board lights up in about a second, however long the record
     lit = 0
@@ -984,8 +1020,9 @@ def render_record_html(
     horizons: tuple[int, ...] = (1, 3, 6, 12),
     this: str = "undervalued_list",
     yardstick: str = "universe",
+    fonts: str | None = None,
 ) -> str:
-    """The forward track record as a page of its own: self-contained and script-free.
+    """The forward track record as a page of its own: script-free, with ``fonts`` as in :func:`render_html`.
 
     ``record_dates`` are the days a record was written (:func:`lti.track.load_records`),
     one light each; ``scoreboard`` is :func:`lti.track.summary`, shown as a plate per
@@ -1030,11 +1067,13 @@ def render_record_html(
     for h in horizons:
         due = ""
         if not any((s, h) in by for s in order) and since is not None:
-            due = f"<small>first due {_date((since + pd.DateOffset(months=h)).date())}</small>"
+            # bought at the next close, sold at the first one h months on (weekends skipped; holidays aren't known)
+            end = pd.offsets.BDay().rollforward(since + pd.offsets.BDay() + pd.DateOffset(months=h))
+            due = f"<small>first due {_date(end.date())}</small>"
         head.append(f"<span>{h}-month return{due}</span>")
     rows = [f'<div class="prow phead">{"".join(head)}</div>']
 
-    def plate(val, small: str = "", bold: bool = True) -> str:
+    def plate(val, small: str = "") -> str:
         text = "&mdash;" if _isnan(val) else f"{val:+.1%}"
         blank = " blank" if _isnan(val) else ""
         return f'<span class="pc"><span class="pl{blank}">{text}</span><small>{small}</small></span>'
@@ -1049,8 +1088,10 @@ def render_record_html(
             elif s == yardstick:
                 cells.append(plate(r.ret, "the yardstick"))
             else:
-                cells.append(plate(r.ret, f"vs all {r.vs_universe:+.1%}" if not _isnan(r.vs_universe) else ""))
-        name = esc(labels.get(s, s)) + (", the published list" if s == this else "")
+                small = f"vs all {r.vs_universe:+.1%}" if not _isnan(r.vs_universe) else ""
+                few = _fewer(r, by.get((yardstick, h)))
+                cells.append(plate(r.ret, "<br>".join(filter(None, (small, few)))))
+        name = esc(labels.get(s, s)) + (", ranked as published" if s == this else "")
         rows.append(f'<div class="prow{cls}"><span class="pname">{name}</span>{"".join(cells)}</div>')
     spy_cells = []
     for h in horizons:
@@ -1082,8 +1123,8 @@ def render_record_html(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="index, follow">
 <title>The record &mdash; Undervalued today</title>
-<style>{_font_face("Big Shoulders Display", "big-shoulders-display.woff2", "800 900")}
-{_font_face("Atkinson Hyperlegible Next", "atkinson-hyperlegible-next.woff2", "200 800")}
+<style>{_font_face("Big Shoulders Display", "big-shoulders-display.woff2", "800 900", href=fonts)}
+{_font_face("Atkinson Hyperlegible Next", "atkinson-hyperlegible-next.woff2", "200 800", href=fonts)}
 {_RECORD_CSS}</style>
 </head>
 <body>
@@ -1145,9 +1186,11 @@ def write_artifacts(
     strategy_notes: dict[str, str] | None = None,
     record_since: str | None = None,
     record_dates: list[str] | None = None,
+    price_date: str | None = None,
 ) -> list[Path]:
     """Write ``index.html``, ``record.html``, ``undervalued.json`` and
-    ``undervalued.csv`` into ``out_dir`` (created if needed). Returns the written paths.
+    ``undervalued.csv`` into ``out_dir`` (created if needed), and the pages' fonts
+    into ``fonts/`` under it. Returns the written paths, fonts aside.
 
     An empty ``ranked`` still writes them all, so a stale snapshot never lingers.
     """
@@ -1160,15 +1203,17 @@ def write_artifacts(
     json_path = out / "undervalued.json"
     csv_path = out / "undervalued.csv"
 
+    shutil.copytree(_FONT_DIR, out / "fonts", dirs_exist_ok=True)
     html_path.write_text(
         render_html(ranked, asof=asof, params=params, generated=generated, assumptions=assumptions,
                     filings_through=filings_through, scoreboard=scoreboard,
-                    strategy_labels=strategy_labels, record_since=record_since, record_page="record.html"),
+                    strategy_labels=strategy_labels, record_since=record_since, record_page="record.html",
+                    price_date=price_date, fonts="fonts"),
         encoding="utf-8",
     )
     record_path.write_text(
         render_record_html(scoreboard, record_dates=record_dates, labels=strategy_labels, notes=strategy_notes,
-                           asof=asof, generated=generated),
+                           asof=price_date or asof, generated=generated, fonts="fonts"),
         encoding="utf-8",
     )
     json_path.write_text(

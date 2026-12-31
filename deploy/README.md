@@ -33,7 +33,7 @@ snapshot is copied straight into the local web root.
    (`~/backups/lti-track/` in the shipped unit) — see "Backing up the track record".
 4. `lti undervalued --out build/invest` — regenerates `index.html`,
    `record.html` (the track record, linked from the scoreboard), `undervalued.json`,
-   `undervalued.csv`.
+   `undervalued.csv`, and the pages' `fonts/`.
 5. `rsync` those into `~/site/www/invest/`, the site's web root.
 
 ### One-time setup — the web root
