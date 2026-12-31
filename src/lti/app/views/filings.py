@@ -65,8 +65,8 @@ def _index(cik: int) -> pd.DataFrame:
 
 
 @st.cache_data(show_spinner="Reading the filing…", max_entries=64)
-def _statements(adsh: str, q: str, period: int | None) -> list[filings_mod.Statement]:
-    return filings_mod.statements(adsh, q, period)
+def _statements(adsh: str, q: str, period: int | None, annual: bool) -> list[filings_mod.Statement]:
+    return filings_mod.statements(adsh, q, period, annual=annual)
 
 
 def _resolve(text: str) -> int | None:
@@ -143,7 +143,7 @@ pick = st.selectbox(
 )
 row = shown.loc[pick]
 period = int(row["period"].strftime("%Y%m%d")) if pd.notna(row["period"]) else None
-stmts = _statements(row["adsh"], row["q"], period)
+stmts = _statements(row["adsh"], row["q"], period, row["form"].startswith("10-K"))
 
 c1, c2, c3 = st.columns([2, 2, 3])
 c1.link_button("Open the original on EDGAR ↗", filings_mod.edgar_url(cik, row["adsh"]))
@@ -172,24 +172,36 @@ share_dec = 0 if share_div <= filings_mod.SCALES[filed_shares] else 1
 
 
 def fmt(v, ln) -> str:
-    if ln["per_share"]:
+    if ln["per_share"] or ln["plain"]:
         return filings_mod.format_value(v, per_share=True)
     if ln["shares"]:
         return filings_mod.format_value(v, share_div, decimals=share_dec)
     return filings_mod.format_value(v, money_div, decimals=money_dec)
 
 
+currency = filings_mod.currency(stmts)
+
+
 def _scale_word(div: float) -> str:
-    return {1.0: "dollars", 1e3: "thousands", 1e6: "millions", 1e9: "billions"}[div]
+    unit = {"USD": "dollars"}.get(currency, currency)
+    return {1.0: unit, 1e3: "thousands", 1e6: "millions", 1e9: "billions"}[div]
 
 
-share_word = "" if share_div == 1 else f"; shares in {_scale_word(share_div)}"
-theme.note(f"In {_scale_word(money_div)}, except per-share amounts{share_word}. "
+share_word = "share counts in full" if share_div == 1 else f"shares in {_scale_word(share_div)}"
+money_word = _scale_word(money_div) + ("" if currency == "USD" or money_div == 1 else f" of {currency}")
+theme.note(f"In {money_word}, except per-share amounts; {share_word}. "
            "Negative figures in parentheses, signed as the filing presents them.")
 
 # --- the statements -----------------------------------------------------------
 main = [s for s in stmts if not s.parenthetical]
 paren = {s.code: s for s in stmts if s.parenthetical}
+main += [s for s in paren.values() if s.code not in {m.code for m in main}]  # no statement to sit under
+# the SEC leaves some statements unclassified, or tagged only per subsidiary: say so
+have = {s.code for s in main if not s.parenthetical}
+missing = [filings_mod.STATEMENTS[c].lower() for c in ("IS", "BS", "CF")
+           if c not in have and not (c == "IS" and "CI" in have)]
+if missing:
+    st.info(f"The data set has no usable {' or '.join(missing)} for this filing; see the original on EDGAR.")
 tabs = st.tabs([s.title for s in main])
 for tab, s in zip(tabs, main):
     with tab:
@@ -202,10 +214,10 @@ for tab, s in zip(tabs, main):
                        "per component, which is why the total column above can be sparse.")
             col = st.selectbox("Period", list(s.components), key=f"eq-{row['adsh']}")
             block = s.components[col]
-            lines = pd.concat([s.lines[["label", "tag", "gap_before", "per_share", "shares"]], block], axis=1)
+            lines = pd.concat([s.lines[["label", "tag", "gap_before", "per_share", "shares", "plain"]], block], axis=1)
             st.markdown(_table(lines, list(block.columns), fmt, show_tags=show_tags), unsafe_allow_html=True)
 
-        if s.code in paren:
+        if s.code in paren and not s.parenthetical:
             p = paren[s.code]
             with st.expander("Parenthetical"):
                 st.markdown(_table(p.lines, p.columns, fmt, show_tags=show_tags), unsafe_allow_html=True)

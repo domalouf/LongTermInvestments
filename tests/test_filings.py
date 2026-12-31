@@ -91,6 +91,15 @@ def test_cash_flow_opening_and_closing_cash():
     assert s.lines[s.columns[1]].tolist() == [80.0, 7.0, 12.0]
 
 
+@pytest.mark.parametrize("label", ["Balance, beginning of period", "Balance, end of period", "Balance"])
+def test_one_label_for_both_balances(label):
+    pre = _pre([(6, 1, "EQ", "Equity", label, 0), (6, 2, "EQ", "NetIncomeLoss", "Net income", 0),
+                (6, 3, "EQ", "Equity", label, 0)])
+    num = _num([("Equity", 20251231, 0, 10.0), ("NetIncomeLoss", PERIOD, 1, 5.0), ("Equity", PERIOD, 0, 15.0)])
+    (s,) = filings.build_statements(pre, num, period=PERIOD)
+    assert s.lines[s.columns[0]].tolist() == [10.0, 5.0, 15.0]
+
+
 def test_stray_and_off_period_columns_are_dropped():
     pre = _pre([(2, i, "IS", f"T{i}", f"Line {i}", 0) for i in range(1, 6)]
                + [(4, 1, "BS", "Assets", "Total assets", 0), (4, 2, "BS", "Cash", "Cash", 0)])
@@ -158,6 +167,51 @@ def test_format_value():
     assert filings.format_value(4.27, per_share=True) == "4.27"
     assert filings.format_value(-0.5, per_share=True) == "(0.50)"
     assert filings.format_value(np.nan, 1e6) == ""
+    # finer than a cent stays as filed
+    assert filings.format_value(0.0001, per_share=True) == "0.0001"
+    assert filings.format_value(0.205, per_share=True) == "0.205"
+    assert filings.format_value(1234.5, per_share=True) == "1,234.50"
+
+
+def test_annual_filing_drops_the_quarterly_note_but_keeps_a_stub():
+    pre = _pre([(2, i, "IS", f"T{i}", f"Line {i}", 0) for i in (1, 2)])
+    num = _num([(f"T{i}", d, q, 1.0) for i in (1, 2)
+                for d, q in ((20251231, 4), (20251231, 1), (20241231, 2))])
+    (s,) = filings.build_statements(pre, num, period=20251231, annual=True)
+    assert s.periods == [(20241231, 2), (20251231, 4)]
+    (s,) = filings.build_statements(pre, num, period=20251231)
+    assert (20251231, 1) in s.periods
+    # the full year tagged only for a subsidiary: a lone quarter mustn't pose as the statement
+    num.loc[num["qtrs"] == 4, "coreg"] = "Sub Inc"
+    (s,) = filings.build_statements(pre, num, period=20251231, annual=True)
+    assert s.periods == [(20241231, 2)]
+
+
+def test_balance_sheet_keeps_the_filing_date_however_sparse():
+    pre = _pre([(2, i, "BS", f"T{i}", f"Line {i}", 0) for i in range(1, 11)])
+    num = _num([(f"T{i}", 20251231, 0, 1.0) for i in range(1, 11)] + [("T1", PERIOD, 0, 2.0)])
+    (s,) = filings.build_statements(pre, num, period=PERIOD)
+    assert s.columns == ["Mar 31, 2026", "Dec 31, 2025"]
+
+
+def test_units_other_than_dollars():
+    pre = _pre([(2, 1, "IS", "Revenues", "Revenue", 0), (2, 2, "IS", "Cost", "Cost", 0),
+                (2, 3, "IS", "TaxRate", "Tax rate", 0)])
+    num = _num([("Revenues", PERIOD, 1, 5e6, "HKD"), ("Cost", PERIOD, 1, 3e6, "HKD"),
+                ("Revenues", PERIOD, 1, 1e6, "USD", "Segment=US;"),  # doesn't displace the total
+                ("TaxRate", PERIOD, 1, 0.21, "pure")])
+    stmts = filings.build_statements(pre, num, period=PERIOD)
+    lines = stmts[0].lines
+    assert lines[stmts[0].columns[0]].tolist() == [5e6, 3e6, 0.21]
+    assert lines["plain"].tolist() == [False, False, True]
+    assert filings.currency(stmts) == "HKD" and filings.money_scale(stmts) == "Millions"
+
+
+def test_components_with_one_member_name_stay_apart():
+    assert filings._component_labels(["ClassOfStock=CommonStock;", "EquityComponents=CommonStock;"]) == {
+        "ClassOfStock=CommonStock;": "Common stock (class of stock)",
+        "EquityComponents=CommonStock;": "Common stock",
+    }
 
 
 def test_filing_index(tmp_path):

@@ -51,7 +51,6 @@ COLUMN_COVERAGE = 0.4
 # how far an opening-balance date may sit from where the duration puts it
 START_TOLERANCE_DAYS = 10
 
-_UOM_PREFERENCE = ("USD", "USD/shares", "shares", "pure")
 
 
 # --- the filing list ----------------------------------------------------------
@@ -153,21 +152,42 @@ def column_label(ddate: int, qtrs: int) -> str:
     return f"{qtrs * 3} months ended {end}"
 
 
+def _is_currency(uom: pd.Series) -> pd.Series:
+    return uom.fillna("").str.fullmatch(r"[A-Z]{3}")
+
+
+def _reporting_currency(uom: pd.Series) -> str:
+    """The currency most of a filing's figures are in; a few 10-K filers don't report in dollars."""
+    counts = uom[_is_currency(uom)].value_counts()
+    return "USD" if counts.empty or counts.get("USD", 0) == counts.iloc[0] else str(counts.index[0])
+
+
 def _pick_uom(num: pd.DataFrame) -> pd.DataFrame:
-    """One unit per tag: dollars before per-share before shares before anything else."""
-    rank = {u: i for i, u in enumerate(_UOM_PREFERENCE)}
+    """One unit per tag: the reporting currency before per-share before shares before anything else."""
+    cur = _reporting_currency(num["uom"])
+    rank = {u: i for i, u in enumerate((cur, f"{cur}/shares", "shares", "pure"))}
     num = num.assign(_r=num["uom"].map(rank).fillna(len(rank)))
     best = num.groupby("tag")["_r"].transform("min")
     return num[num["_r"] == best].drop(columns="_r")
 
 
-def _choose_columns(vals: pd.DataFrame, duration: bool) -> list[tuple[int, int]]:
-    """The (ddate, qtrs) columns a statement shows, newest first, longest duration first."""
+def _choose_columns(vals: pd.DataFrame, duration: bool, period: int | None = None,
+                    year_ends: set[int] = frozenset()) -> list[tuple[int, int]]:
+    """The (ddate, qtrs) columns a statement shows, shortest duration first, newest first.
+
+    A balance sheet always keeps the filing's own date, however few lines have a
+    value on it. ``year_ends`` are the dates an annual filing reports a full year
+    to: a part-year column ending on one is the quarterly-data note's, not the
+    statement's. (A stub period, with no full year ending on its date, stays.)
+    """
     v = vals[vals["qtrs"] > 0] if duration else vals[vals["qtrs"] == 0]
+    if duration:
+        v = v[(v["qtrs"] >= 4) | ~v["ddate"].isin(year_ends)]
     if v.empty:
         return []
     counts = v.groupby(["ddate", "qtrs"])["tag"].nunique()
-    keep = counts[counts >= COLUMN_COVERAGE * counts.max()]
+    own = (counts.index.get_level_values("ddate") == period) & (not duration)
+    keep = counts[(counts >= COLUMN_COVERAGE * counts.max()) | own]
     return sorted(keep.index, key=lambda k: (-k[0], k[1]) if not duration else (k[1], -k[0]))
 
 
@@ -177,7 +197,8 @@ def _instant_role(lines: pd.DataFrame, instant_tags: set[str]) -> pd.Series:
     A cash-flow statement ends on "cash, beginning of period" and "end of period",
     and an equity roll-forward starts and ends on a balance — the same tag twice.
     The label says which ("beginning", "opening"); failing that, the first of two
-    lines with one tag is the opening one.
+    lines with one tag is the opening one. The data sets often give both lines one
+    wording ("Balance, beginning of period" twice): then first opens, last closes.
     """
     role = pd.Series("end", index=lines.index)
     is_inst = lines["tag"].isin(instant_tags)
@@ -187,6 +208,9 @@ def _instant_role(lines: pd.DataFrame, instant_tags: set[str]) -> pd.Series:
     first = dup & ~lines.duplicated("tag", keep="first")
     named_end = label.str.contains(r"end of|ending|closing", regex=True)
     role[first & ~named_end] = "start"
+    for _, same in lines[dup].groupby("tag"):
+        if label[same.index].nunique() == 1:
+            role[same.index[0]], role[same.index[-1]] = "start", "end"
     return role
 
 
@@ -231,6 +255,18 @@ def component_label(segment: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def _component_labels(segments: list[str]) -> dict[str, str]:
+    """A distinct heading per breakdown: ``ClassOfStock=CommonStock;`` next to
+    ``EquityComponents=CommonStock;`` becomes ``Common stock (class of stock)``."""
+    out: dict[str, str] = {}
+    for sg in sorted(segments, key=lambda s: not s.startswith("EquityComponents=")):
+        label = component_label(sg)
+        if label in out.values():
+            label = f"{label} ({component_label(sg.split('=', 1)[0]).lower()})"
+        out[sg] = label
+    return {sg: out[sg] for sg in segments}
+
+
 def _fill(lines: pd.DataFrame, role: pd.Series, num: pd.DataFrame, instant_tags: set[str],
           ddate: int, qtrs: int, duration: bool) -> np.ndarray:
     """One column of values for ``lines`` from ``num`` (already cut to one breakdown)."""
@@ -245,20 +281,23 @@ def _fill(lines: pd.DataFrame, role: pd.Series, num: pd.DataFrame, instant_tags:
             v = cell.get((tag, ddate, qtrs), np.nan)
         col.append(v)
     col = np.asarray(col, dtype=float)
-    return np.where(lines["negating"].to_numpy(), -col, col)
+    return np.where(lines["negating"].to_numpy(), -col, col) + 0.0  # no "-0"
 
 
-def build_statements(pre: pd.DataFrame, num: pd.DataFrame, period: int | None = None) -> list[Statement]:
+def build_statements(pre: pd.DataFrame, num: pd.DataFrame, period: int | None = None,
+                     annual: bool = False) -> list[Statement]:
     """Lay out every face statement of one filing from its ``pre`` and ``num`` rows.
 
     ``period`` (YYYYMMDD, the filing's period end) keeps duration columns to the
-    filing's own periods. The equity statement also gets ``components``: per
+    filing's own periods; ``annual`` (a 10-K) also drops quarterly ones. The equity statement also gets ``components``: per
     column, the values broken down by equity component, which is how most filers
     lay it out — many only tag a roll-forward line per component, never in total.
     """
     pre = pre[pre["stmt"].isin(list(STATEMENTS))]
     if pre.empty:
         return []
+    # taken before subsidiaries' figures go: some filers tag the full year only there
+    years = num[(num["qtrs"] == 4) & num["value"].notna()] if annual else num.iloc[:0]
     num = num[num["coreg"].isna() & num["value"].notna()]
     num = _pick_uom(num).drop_duplicates(["tag", "ddate", "qtrs", "segments"], keep="last")
     instant_tags = set(num.loc[num["qtrs"] == 0, "tag"])
@@ -274,12 +313,16 @@ def build_statements(pre: pd.DataFrame, num: pd.DataFrame, period: int | None = 
         tags = set(grp["tag"])
         vals = num[num["tag"].isin(tags)]
         duration = bool((vals["qtrs"] > 0).any()) and code != "BS"
+        if not duration and code in ("IS", "CI", "CF"):
+            continue  # nothing but a stray balance: the flows aren't in the consolidated figures
         # only the column choice is cut to the filing's periods: an opening balance
         # sits at the start of one, which is usually no period end of its own
-        candidates = vals[[_main_period(d, period) for d in vals["ddate"]]] if duration else vals
+        main = [d for d in vals["ddate"].unique() if _main_period(d, period)]
+        candidates = vals[vals["ddate"].isin(main)] if duration else vals
         # the equity statement's columns can come from its components alone
         cols = _choose_columns(
-            candidates if code == "EQ" else candidates[candidates["segments"].isna()], duration
+            candidates if code == "EQ" else candidates[candidates["segments"].isna()],
+            duration, period, set(years.loc[years["tag"].isin(tags), "ddate"]),
         )
         if not cols:
             continue
@@ -293,6 +336,9 @@ def build_statements(pre: pd.DataFrame, num: pd.DataFrame, period: int | None = 
         unit = lines["tag"].map(uom).fillna("")
         lines["per_share"] = lines["tag"].str.contains("PerShare", case=False) | unit.str.contains("/")
         lines["shares"] = unit.eq("shares")
+        # a percentage or a count of something: never scaled to millions
+        lines["plain"] = ~lines["per_share"] & ~lines["shares"] & ~_is_currency(unit)
+        lines["unit"] = unit
         lines["gap_before"] = lines["line"].diff().fillna(1).gt(1)
         lines.loc[0, "gap_before"] = False
         role = _instant_role(lines, instant_tags) if duration else pd.Series("end", index=lines.index)
@@ -303,11 +349,11 @@ def build_statements(pre: pd.DataFrame, num: pd.DataFrame, period: int | None = 
 
         components: dict[str, pd.DataFrame] = {}
         if code == "EQ":
-            segs = _components(candidates)
+            segs = _component_labels(_components(candidates))
             for name, (ddate, qtrs) in zip(labels, cols):
                 block = pd.DataFrame(
-                    {component_label(sg): _fill(lines, role, vals[vals["segments"] == sg], instant_tags,
-                                                ddate, qtrs, duration) for sg in segs},
+                    {label: _fill(lines, role, vals[vals["segments"] == sg], instant_tags,
+                                  ddate, qtrs, duration) for sg, label in segs.items()},
                     index=lines.index,
                 )
                 block = block.loc[:, block.notna().any()]
@@ -340,9 +386,10 @@ def read_filing(adsh: str, q: str, root: Path | None = None) -> tuple[pd.DataFra
     return pre, num
 
 
-def statements(adsh: str, q: str, period: int | None = None, root: Path | None = None) -> list[Statement]:
+def statements(adsh: str, q: str, period: int | None = None, root: Path | None = None,
+               annual: bool = False) -> list[Statement]:
     """:func:`build_statements` for one filing on disk."""
-    return build_statements(*read_filing(adsh, q, root), period=period)
+    return build_statements(*read_filing(adsh, q, root), period=period, annual=annual)
 
 
 # --- presentation -------------------------------------------------------------
@@ -369,8 +416,13 @@ def detect_scale(values: pd.Series | np.ndarray) -> str:
 
 
 def money_scale(stmts: list[Statement]) -> str:
-    """:func:`detect_scale` over every dollar figure of a filing (per-share lines left out)."""
-    return _scale_of(stmts, lambda ln: ~ln["per_share"] & ~ln["shares"])
+    """:func:`detect_scale` over every money figure of a filing (per-share lines and ratios left out)."""
+    return _scale_of(stmts, lambda ln: ~ln["per_share"] & ~ln["shares"] & ~ln["plain"])
+
+
+def currency(stmts: list[Statement]) -> str:
+    """The currency code the statements are in."""
+    return _reporting_currency(pd.concat([s.lines["unit"] for s in stmts]))
 
 
 def share_scale(stmts: list[Statement]) -> str:
@@ -384,7 +436,8 @@ def _scale_of(stmts: list[Statement], which) -> str:
 
 
 def format_value(v: float, divisor: float = 1.0, *, per_share: bool = False, decimals: int = 0) -> str:
-    """``1,234`` / ``(1,234)`` the way a filing prints it; per-share figures to the cent.
+    """``1,234`` / ``(1,234)`` the way a filing prints it; per-share figures
+    to the cent, or as fine as they were filed (a $0.001 par value, a $0.205 dividend).
 
     ``decimals`` is for a divisor coarser than the filing's own scale, where whole
     numbers would throw away digits the filing printed.
@@ -392,7 +445,8 @@ def format_value(v: float, divisor: float = 1.0, *, per_share: bool = False, dec
     if v is None or pd.isna(v):
         return ""
     if per_share:
-        s = f"{abs(v):,.2f}"
+        whole, frac = f"{abs(v):,.6f}".split(".")
+        s = f"{whole}.{frac.rstrip('0').ljust(2, '0')}"
     else:
         x = abs(v) / divisor
         s = f"{x:,.{decimals}f}" if divisor > 1 or float(x).is_integer() else f"{x:,.2f}"
