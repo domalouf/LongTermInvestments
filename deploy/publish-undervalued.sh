@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Nightly: refresh the price cache and interest rates, add today to the forward track record,
-# regenerate the public "undervalued today" snapshot, and copy the static files
+# regenerate the public "undervalued today" snapshot and its record page, and copy the static files
 # into the domalouf.com web root.
 #
 # Runs on the always-on server (`lts`), which also serves domalouf.com, so the

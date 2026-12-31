@@ -36,4 +36,4 @@ lti = "lti.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-lti = ["py.typed"]
+lti = ["py.typed", "assets/fonts/*.woff2", "assets/fonts/OFL.txt"]
