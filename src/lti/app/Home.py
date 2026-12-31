@@ -25,6 +25,7 @@ nav = st.navigation(
         "Find something to buy": [
             st.Page("views/undervalued.py", title="Undervalued today", icon="🎯", default=True),
             st.Page("views/stock.py", title="Stock detail", icon="🔬"),
+            st.Page("views/filings.py", title="Filings", icon="📄"),
         ],
         "Test an idea": [
             st.Page("views/screener.py", title="Screener", icon="🔎"),
